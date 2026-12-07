@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
-const match = html.match(/<script>([\s\S]*?)<\/script>/);
+const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
 assert.ok(match, 'inline application script exists');
 const source = match[1];
 new vm.Script(source, { filename: 'index.html' });
@@ -41,10 +41,10 @@ function boot(storage) {
     if (!elements.has(id)) elements.set(id, new Element(id));
     return elements.get(id);
   };
-  for (const m of html.matchAll(/<(?:input|select)\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
+  for (const m of html.matchAll(/<(?:input|select)\\b[^>]*\\bid="([^"]+)"[^>]*>/g)) {
     const tag = m[0];
     const id = m[1];
-    const value = tag.match(/\bvalue="([^"]*)"/);
+    const value = tag.match(/\\bvalue="([^"]*)"/);
     if (value) get(id).value = value[1];
   }
   const document = {
@@ -81,13 +81,14 @@ let app = boot(storage);
 assert.equal(app.get('storeCount').textContent, '1 / 5 toko');
 assert.equal(app.get('balance').value, 300000);
 
-// Saldo nol harus tersimpan sebagai nol dan tidak kembali menjadi saldo default.
+// Saldo nol harus tersimpan sebagai nol dan rekomendasi anggaran tidak boleh positif.
 app.get('balance').value = '0';
 app.get('balance').handlers.input();
 app.get('balance').handlers.change();
 app = boot(storage);
 assert.equal(app.get('balance').value, 0);
-assert.match(app.get('organic').textContent, /Saldo iklan nol/);
+assert.match(app.get('budget').textContent, /Batas maksimum anggaran harian yang disarankan: Rp0/);
+assert.doesNotMatch(html, /id="organic"/);
 
 // Tambah toko dan pastikan analisis produk menghitung laba setelah iklan.
 app.get('storeName').value = 'Toko Kedua';
@@ -125,4 +126,4 @@ app.get('storeSelect').handlers.change({ target: app.get('storeSelect') });
 assert.equal(app.get('balance').value, 0);
 assert.equal(app.get('allRev').textContent, 'Rp200.000');
 
-console.log('Shopee Ads smoke tests passed: zero-balance persistence, multi-store isolation, product profit, campaign metrics, and store switching.');
+console.log('Shopee Ads smoke tests passed: zero-balance budget, ad-only interface, multi-store isolation, product profit, campaign metrics, and store switching.');
