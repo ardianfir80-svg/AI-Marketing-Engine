@@ -52,12 +52,14 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public void saveBackup(String json) {
                 if (json == null || json.length() > 10 * 1024 * 1024) return;
-                pendingBackup = json;
-                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/json");
-                intent.putExtra(Intent.EXTRA_TITLE, "ai-marketing-engine-backup.json");
-                startActivityForResult(intent, REQUEST_SAVE_BACKUP);
+                runOnUiThread(() -> {
+                    pendingBackup = json;
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    intent.putExtra(Intent.EXTRA_TITLE, "ai-marketing-engine-backup.json");
+                    startActivityForResult(intent, REQUEST_SAVE_BACKUP);
+                });
             }
         }, "Android");
 
