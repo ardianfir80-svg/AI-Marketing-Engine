@@ -70,7 +70,8 @@ public class MainActivity extends Activity {
                 fileChooserCallback = callback;
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/json");
+                intent.setType("*/*");
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/csv", "text/comma-separated-values", "text/plain"});
                 try {
                     startActivityForResult(intent, REQUEST_OPEN_BACKUP);
                     return true;
