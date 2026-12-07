@@ -15,7 +15,9 @@ services:
           property: connectionString
       - key: TOKEN_ENCRYPTION_KEY
         generateValue: true
-      - key: APP_API_KEY\n        generateValue: true\n      - key: SHOPEE_PARTNER_ID
+      - key: APP_API_KEY
+        generateValue: true
+      - key: SHOPEE_PARTNER_ID
         sync: false
       - key: SHOPEE_PARTNER_KEY
         sync: false
