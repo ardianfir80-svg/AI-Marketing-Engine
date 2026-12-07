@@ -19,8 +19,8 @@ jobs:
     steps:
       - name: Delete completed failed and cancelled workflow runs
         env:
-          GH_TOKEN: \${{ github.token }}
-          GH_REPOSITORY: \${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
@@ -40,8 +40,8 @@ jobs:
           echo "Deleted $deleted completed failed/cancelled runs."
       - name: Keep only the newest APK artifact
         env:
-          GH_TOKEN: \${{ github.token }}
-          GH_REPOSITORY: \${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
