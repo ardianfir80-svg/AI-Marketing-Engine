@@ -5,13 +5,12 @@ android {
     compileSdk 35
 
     defaultConfig {
-        // Satu identitas paket tetap untuk seluruh pembaruan aplikasi.
-        // Jangan gunakan applicationId baru untuk setiap versi.
-        applicationId 'com.calanda.aimarketing'
+        // Paket utama tunggal; pertahankan ID aplikasi yang dipakai APK awal proyek.
+        applicationId 'com.calanda.aimarketing.next'
         minSdk 23
         targetSdk 35
-        versionCode 4
-        versionName '2.0.3'
+        versionCode 5
+        versionName '2.0.4'
     }
 
     buildTypes {
