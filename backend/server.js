@@ -23,9 +23,8 @@ const pool = DATABASE_URL ? new Pool({
 
 function encryptionKey() {
   const raw = process.env.TOKEN_ENCRYPTION_KEY || "";
-  const key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
-  if (key.length !== 32) throw new Error("TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes");
-  return key;
+  if (raw.length < 32) throw new Error("TOKEN_ENCRYPTION_KEY must contain at least 32 characters");
+  return crypto.createHash("sha256").update(raw, "utf8").digest();
 }
 function seal(value) {
   const iv = crypto.randomBytes(12);
@@ -75,7 +74,8 @@ async function shopeeRequest(path, { timestamp, accessToken = "", signToken = ac
   const params = new URLSearchParams({
     partner_id: String(PARTNER_ID),
     timestamp: String(timestamp),
-    sign: sign(path, timestamp, signToken, shopId)
+    sign: sign(path, timestamp, signToken, shopId),
+    ...extraParams
   });
   if (accessToken) params.set("access_token", accessToken);
   if (shopId) params.set("shop_id", String(shopId));
@@ -166,7 +166,7 @@ async function getShopToken(shopId) {
     const timestamp = Math.floor(Date.now() / 1000);
     const refreshToken = openSealed(row.refresh_token_enc);
     const refreshed = await shopeeRequest(path, {
-      timestamp,
+      timestamp, signToken: refreshToken, shopId,
       body: { partner_id: Number(PARTNER_ID), refresh_token: refreshToken, shop_id: Number(shopId) }
     });
     if (!refreshed.access_token || !refreshed.refresh_token) throw new Error("Refresh token Shopee gagal");
@@ -193,9 +193,11 @@ app.get("/api/shopee/products", requireAppKey, async (req, res, next) => {
     const accessToken = await getShopToken(shopId);
     const path = "/api/v2/product/get_item_list";
     const timestamp = Math.floor(Date.now() / 1000);
+    const offset = Math.max(0, Number(req.query.offset || 0));
+    const pageSize = Math.min(100, Math.max(1, Number(req.query.page_size || 50)));
     const data = await shopeeRequest(path, {
       timestamp, accessToken, shopId,
-      body: null
+      extraParams: { offset: String(offset), page_size: String(pageSize), item_status: "NORMAL" }
     });
     res.json(data);
   } catch (e) { next(e); }
