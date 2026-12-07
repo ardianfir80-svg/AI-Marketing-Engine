@@ -131,7 +131,7 @@ module.exports = async function shopeeApi(req, res) {
     if (action === "callback" && req.method === "GET") {
       const { code, shop_id: shopId, state, error } = req.query;
       if (error) return res.status(400).send("Otorisasi Shopee dibatalkan atau ditolak. Silakan kembali ke aplikasi.");
-      if (typeof code !== "string" || typeof state !== "string" || !/^\\d+$/.test(String(shopId || ""))) {
+      if (typeof code !== "string" || typeof state !== "string" || !/^\d+$/.test(String(shopId || ""))) {
         return res.status(400).send("Parameter callback Shopee tidak lengkap.");
       }
       const ownerId = await consumeState(state);
@@ -185,7 +185,7 @@ module.exports = async function shopeeApi(req, res) {
     }
     if (action === "products") {
       const shopId = String(req.query.shop_id || "");
-      if (!/^\\d+$/.test(shopId)) return jsonError(res, 400, "shop_id wajib berupa angka");
+      if (!/^\d+$/.test(shopId)) return jsonError(res, 400, "shop_id wajib berupa angka");
       const accessToken = await getShopToken(user.id, shopId);
       const offset = Math.max(0, Math.min(1000000, Number(req.query.offset || 0) || 0));
       const pageSize = Math.max(1, Math.min(100, Number(req.query.page_size || 50) || 50));
