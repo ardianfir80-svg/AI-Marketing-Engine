@@ -135,4 +135,14 @@ assert.equal(saved[0].aiHistory[0].action, 'HOLD');
 app = boot(storage);
 assert.equal(app.get('aiHistory').children.length, 1);
 
-console.log('Shopee Ads smoke tests passed: zero-balance budget, ad-only interface, multi-store isolation, product profit, campaign metrics, store switching, and AI decision history.');
+
+// Offline-first checks: durable local snapshot store, reconnect sync endpoint, and network UI.
+assert.match(html, /ame_offline_v1/);
+assert.match(html, /indexedDB\.open\('ame_offline_v1'/);
+assert.match(html, /navigator\.onLine/);
+assert.match(html, /fetch\('\/api\/sync'/);
+assert.match(html, /id="offlinePanel"/);
+assert.match(html, /ame_offline_user/);
+assert.match(require('node:fs').readFileSync('api/sync.js', 'utf8'), /ame_user_snapshots/);
+
+console.log('Shopee Ads + offline-first smoke tests passed: zero-balance budget, ad-only interface, multi-store isolation, product profit, campaign metrics, store switching, and AI decision history.');
