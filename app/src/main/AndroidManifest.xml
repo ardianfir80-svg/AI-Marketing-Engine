@@ -4,7 +4,7 @@
         android:usesCleartextTraffic="false"
         android:fullBackupContent="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:label="AI Marketing Engine"
+        android:label="AI Marketing Engine 2"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher">
         <activity
