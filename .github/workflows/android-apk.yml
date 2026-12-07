@@ -27,13 +27,13 @@ jobs:
           unzip -q /tmp/gradle.zip -d /tmp
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
 
-      - name: Build release APK
-        run: gradle --no-daemon --stacktrace :app:assembleRelease
+      - name: Build installable debug APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Upload APK
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Marketing-Engine-release-unsigned
-          path: app/build/outputs/apk/release/*.apk
+          name: AI-Marketing-Engine-installable-debug
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
