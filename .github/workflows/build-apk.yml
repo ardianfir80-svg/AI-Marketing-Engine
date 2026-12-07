@@ -3,9 +3,15 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+
 permissions:
   contents: read
   actions: write
+
+concurrency:
+  group: android-apk-build
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,6 +26,24 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      # Cache the Android debug keystore so APK updates keep the same signature.
+      - name: Restore stable Android signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ai-marketing-engine-android-debug-signing-v1
+      - name: Create stable Android signing key when absent
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
       - uses: gradle/actions/setup-gradle@v4
       - name: Validate embedded JavaScript and HTML IDs
         run: |
@@ -27,10 +51,10 @@ jobs:
           const fs = require('fs');
           const vm = require('vm');
           const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
-          const match = html.match(/<script>([\s\S]*?)<\/script>/);
+          const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
           if (!match) throw new Error('Inline application script not found');
           new vm.Script(match[1], { filename: 'index.html' });
-          const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+          const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map(m => m[1]);
           const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
           if (duplicates.length) throw new Error('Duplicate HTML IDs: ' + [...new Set(duplicates)].join(', '));
           for (const id of ['storeSelect','addStore','saveCampaign','saveProduct','balance','cap','target','reserve','backupAll','restoreAll','importCsv']) {
