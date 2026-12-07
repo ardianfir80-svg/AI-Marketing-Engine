@@ -75,7 +75,7 @@ async function shopeeRequest(path, { timestamp, accessToken = "", signToken = ac
   const params = new URLSearchParams({
     partner_id: String(PARTNER_ID),
     timestamp: String(timestamp),
-    sign: sign(path, timestamp, accessToken, shopId)
+    sign: sign(path, timestamp, signToken, shopId)
   });
   if (accessToken) params.set("access_token", accessToken);
   if (shopId) params.set("shop_id", String(shopId));
