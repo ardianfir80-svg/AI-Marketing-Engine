@@ -1,0 +1,13 @@
+{
+  "name": "ai-marketing-engine",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node scripts/smoke-test.js",
+    "check:api": "node --check api/auth/[...path].js && node --check api/shopee/[action].js && node --check api/sync.js"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}
