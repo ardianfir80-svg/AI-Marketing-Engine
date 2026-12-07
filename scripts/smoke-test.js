@@ -126,4 +126,12 @@ app.get('storeSelect').handlers.change({ target: app.get('storeSelect') });
 assert.equal(app.get('balance').value, 0);
 assert.equal(app.get('allRev').textContent, 'Rp200.000');
 
-console.log('Shopee Ads smoke tests passed: zero-balance budget, ad-only interface, multi-store isolation, product profit, campaign metrics, and store switching.');
+// AI decision history is saved per selected store and can be reloaded.
+app.get('recordAIDecision').handlers.click();
+saved = JSON.parse(storage.getItem('ame_stores'));
+assert.equal(saved[0].aiHistory.length, 1);
+assert.equal(saved[0].aiHistory[0].action, 'HOLD');
+app = boot(storage);
+assert.equal(app.get('aiHistory').children.length, 1);
+
+console.log('Shopee Ads smoke tests passed: zero-balance budget, ad-only interface, multi-store isolation, product profit, campaign metrics, store switching, and AI decision history.');
