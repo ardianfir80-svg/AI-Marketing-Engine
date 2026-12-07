@@ -1,11 +1,12 @@
 # AI Marketing Engine
-Aplikasi Android WebView untuk analisis iklan Shopee berdasarkan data yang dimasukkan pengguna.
 
-## Build
-GitHub Actions membangun APK debug pada setiap push ke `main`. APK tersedia sebagai workflow artifact.
+Aplikasi Android untuk membantu analisis dan pengelolaan iklan Shopee. Antarmuka berfokus pada Dashboard, Integrasi, Produk, Iklan, dan Anggaran.
 
-## Catatan
-Versi ini adalah prototipe analitik lokal. Belum ada integrasi API Shopee, belum mengubah kampanye, dan tidak membelanjakan saldo iklan. Untuk integrasi langsung diperlukan API/otorisasi resmi.
+## Build APK
+GitHub Actions menjalankan validasi dan membangun APK debug yang dapat dipasang. APK tersedia sebagai artifact pada workflow build terbaru.
 
-## Build pipeline
-Workflow menggunakan Android SDK platform-tools dan memasang Android 35 serta build-tools 35.0.0 sebelum menjalankan assembleDebug.
+## Status integrasi
+Versi ini masih merupakan prototipe analitik lokal. Belum terhubung ke Shopee Open Platform dan belum dapat mengubah kampanye atau membelanjakan saldo iklan secara langsung. Kendali otomatis baru boleh diaktifkan setelah backend aman, otorisasi resmi Shopee, dan pengujian API live tersedia.
+
+## Keamanan
+Jangan memasukkan kata sandi, OTP, cookie, Partner Key, atau Client Secret Shopee ke aplikasi. Kredensial integrasi harus dikelola di backend yang aman.
