@@ -5,16 +5,19 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.calanda.aimarketing'
+        // Edisi migrasi dipasang berdampingan agar aplikasi lama tetap utuh.
+        applicationId 'com.calanda.aimarketing.next'
         minSdk 23
         targetSdk 35
-        versionCode 4
-        versionName '1.0.3'
+        versionCode 1
+        versionName '2.0.0'
     }
 
     buildTypes {
-        debug {
-            debuggable false
+        debug { debuggable false }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
