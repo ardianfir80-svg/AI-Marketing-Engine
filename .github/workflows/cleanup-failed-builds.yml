@@ -21,27 +21,6 @@ jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - name: Delete completed failed and cancelled workflow runs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPOSITORY: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          deleted=0
-          for page in $(seq 1 10); do
-            response=$(gh api "repos/$GH_REPOSITORY/actions/runs?per_page=100&page=$page")
-            ids=$(printf '%s' "$response" | jq -r '.workflow_runs[]? | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out" or .conclusion == "startup_failure" or .conclusion == "action_required")) | .id')
-            [ -n "$ids" ] || break
-            while IFS= read -r id; do
-              [ -n "$id" ] || continue
-              if gh api --silent --method DELETE "repos/$GH_REPOSITORY/actions/runs/$id"; then
-                echo "Deleted failed run $id"
-                deleted=$((deleted + 1))
-              fi
-            done <<< "$ids"
-          done
-          echo "Deleted $deleted completed failed/cancelled runs."
       - name: Remove obsolete ZIP-wrapped APK artifacts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,4 +37,4 @@ jobs:
             echo "Deleted obsolete ZIP artifact $id"
             deleted=$((deleted + 1))
           done <<< "$ids"
-          echo "Deleted $deleted obsolete ZIP-wrapped APK artifacts. Installable APKs are published as direct .apk release assets."
+          echo "Deleted $deleted obsolete ZIP-wrapped APK artifacts."
