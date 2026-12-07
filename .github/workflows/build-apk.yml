@@ -40,12 +40,12 @@ jobs:
           NODE
       - name: Run Shopee Ads regression tests
         run: node scripts/smoke-test.js
-      - name: Build installable migration APK
+      - name: Build installable debug APK
         run: gradle assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Marketing-Engine-2-Migration-APK
+          name: AI-Marketing-Engine-installable-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
