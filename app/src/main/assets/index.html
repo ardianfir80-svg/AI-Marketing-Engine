@@ -44,7 +44,40 @@ body{background:#f5f7fb;font-size:14px;line-height:1.45}
 .footer{font-size:10px;padding:20px 4px}
 @media(min-width:700px){.main{padding-top:12px}.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hero{padding:22px 24px}.card{padding:18px}}
 @media(max-width:380px){.main{padding-left:10px;padding-right:10px}.main>nav.actions{margin-left:-10px;margin-right:-10px;padding-left:10px;padding-right:10px}.kpi{padding:10px}.kpi strong{font-size:17px}.card{padding:13px}#toko .grid{grid-template-columns:1fr}}
-.auth-gate{position:fixed;inset:0;z-index:1000;background:linear-gradient(145deg,#101d35,#23466e);display:grid;place-items:center;padding:22px;overflow:auto}.auth-box{width:min(100%,420px);background:#fff;border-radius:22px;padding:24px;box-shadow:0 18px 55px #0004}.auth-box h2{margin:0 0 6px;font-size:22px;color:#152238}.auth-box p{margin:0 0 18px;color:#718096;font-size:13px}.auth-box .field{margin:12px 0}.auth-box .field input{font-size:15px;padding:13px}.auth-box .btn{width:100%;margin-top:10px}.auth-switch{border:0;background:none;color:#087f82;font-weight:700;padding:12px;display:block;width:100%}.auth-error{display:none;background:#fff0ef;color:#a52820;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12px}.auth-user{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px;color:#e7f2ff;font-size:11px}.auth-user button{border:1px solid #ffffff55;background:#ffffff14;color:white;border-radius:20px;padding:5px 10px;font-size:11px}body.auth-required header,body.auth-required main{visibility:hidden}</style></head>
+.auth-gate{position:fixed;inset:0;z-index:1000;background:linear-gradient(145deg,#101d35,#23466e);display:grid;place-items:center;padding:22px;overflow:auto}.auth-box{width:min(100%,420px);background:#fff;border-radius:22px;padding:24px;box-shadow:0 18px 55px #0004}.auth-box h2{margin:0 0 6px;font-size:22px;color:#152238}.auth-box p{margin:0 0 18px;color:#718096;font-size:13px}.auth-box .field{margin:12px 0}.auth-box .field input{font-size:15px;padding:13px}.auth-box .btn{width:100%;margin-top:10px}.auth-switch{border:0;background:none;color:#087f82;font-weight:700;padding:12px;display:block;width:100%}.auth-error{display:none;background:#fff0ef;color:#a52820;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12px}.auth-user{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px;color:#e7f2ff;font-size:11px}.auth-user button{border:1px solid #ffffff55;background:#ffffff14;color:white;border-radius:20px;padding:5px 10px;font-size:11px}body.auth-required header,body.auth-required main{visibility:hidden}
+/* AI Marketing Engine — dark neon controller theme */
+:root{--navy:#06132b;--navy2:#0b1e3e;--teal:#19d3ff;--bg:#050d1e;--card:#0b1932;--ink:#edf5ff;--muted:#9aacc9;--line:#1c3761;--green:#20d69a;--red:#ff647c;--shadow:0 10px 30px rgba(0,0,0,.25)}
+html{scroll-behavior:smooth}body{background:radial-gradient(ellipse at 75% -15%,#153a70 0%,#07152e 42%,#050d1e 78%);color:var(--ink)}
+.hero{background:linear-gradient(125deg,#07132b 0%,#102b55 55%,#10204a 100%);border:1px solid #1a4c85;box-shadow:0 12px 40px #0005}
+.logo{background:linear-gradient(145deg,#12d7ff,#625bff);box-shadow:0 0 24px #168dff77;color:#06132b}
+.brand p,.pill{color:#c5dcff}.pill{border-color:#2d6da5;background:#0c2b50}
+.main{color:var(--ink)}
+.main>nav.actions{background:#07152bed;border-color:#1c3761}
+.main>nav.actions .btn{border:1px solid #244b7b;background:#10264a;color:#d9eaff}
+.main>nav.actions .btn:first-child{background:linear-gradient(100deg,#087cff,#2457ff);border-color:#3c9dff;color:white;box-shadow:0 0 18px #167bff55}
+.card,.kpi{background:linear-gradient(145deg,#0d1d39,#09162d);border-color:#1d3d68;color:var(--ink);box-shadow:0 8px 28px #0003}
+.kpi{border-radius:15px}.kpi .label,.muted,.eyebrow{color:#9aacc9}
+.kpi strong{color:#f2f8ff}.kpi small{color:#86a9d6}
+.section-title h2,.list-item b{color:#f0f7ff}
+.field label{color:#b5c9e5}.field input,.field select,#storeSelect{background:#07152b!important;border-color:#29466e!important;color:#edf5ff!important}
+.field input::placeholder{color:#7188aa}
+.btn{background:linear-gradient(100deg,#087cff,#4057ff);color:#fff;box-shadow:0 4px 16px #126bdf33}
+.btn.secondary{background:#13294b;color:#d9eaff;border:1px solid #294c78;box-shadow:none}
+.btn.danger{background:#3a1728;color:#ff9bad}
+.notice{background:#0c3b3b;color:#8ef5d5;border:1px solid #176c68}
+.notice.warn{background:#3b2b13;color:#ffd18b;border-color:#79551c}
+.notice.info{background:#102d55;color:#b8d9ff;border-color:#24558d}
+.list-item{border-color:#1c3761}
+.statline{border-color:#1c3761;color:#d7e7ff}
+.auth-gate{background:radial-gradient(ellipse at top,#173b72,#07152d 58%,#040b19)}
+.auth-box{background:#0c1b35;border:1px solid #2a4c78;color:#edf5ff}
+.auth-box h2{color:#f3f8ff}.auth-box p,.auth-box .muted{color:#9aacc9}
+.auth-box .field label{color:#b5c9e5}.auth-box .field input{background:#07152b;color:#fff;border-color:#29466e}
+.auth-switch{color:#49cfff}
+.auth-error{background:#3a1728;color:#ffb4c1}
+.footer{color:#7891b5}
+@media(min-width:900px){.hero-inner,.main{max-width:1180px}.hero{border-radius:0 0 28px 28px}.main{padding-top:18px}}
+</style></head>
 <body class="auth-required"><section class="auth-gate" id="authGate"><div class="auth-box"><div class="logo" style="margin-bottom:18px">A</div><h2 id="authTitle">Masuk ke AI Marketing Engine</h2><p id="authSubtitle">Gunakan email dan password untuk mengakses dashboard pemasaran.</p><form id="authForm"><div class="field" id="authNameWrap" hidden><label for="authName">Nama</label><input id="authName" autocomplete="name" maxlength="80" placeholder="Nama kamu"></div><div class="field"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" required maxlength="254" placeholder="nama@email.com"></div><div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="Minimal 8 karakter"></div><div class="auth-error" id="authError" role="alert"></div><button class="btn" id="authSubmit" type="submit">Masuk</button></form><button class="auth-switch" id="authSwitch" type="button">Belum punya akun? Daftar</button><div class="muted" style="text-align:center;margin-top:6px">Akun dikelola secara aman oleh Neon Better Auth.</div></div></section>
 <header class="hero"><div class="hero-inner"><div class="brand"><div class="logo" aria-hidden="true">A</div><div><h1>AI Marketing Engine</h1><p>Shopee Ads Optimizer · ROAS & Profit</p></div></div><span class="pill">ARDIAN_EUY26 · SHOPEE ADS AI</span><div class="auth-user" id="authUserBar" hidden><span id="authUserLabel"></span><button id="authSignOut" type="button">Keluar</button></div></div></header>
 <main class="main"><nav class="actions" aria-label="Menu utama"><a class="btn secondary" href="#dashboard">Dashboard</a><a class="btn secondary" href="#integrasi">Integrasi</a><a class="btn secondary" href="#produk">Produk</a><a class="btn secondary" href="#kampanye">Iklan</a><a class="btn secondary" href="#anggaran">Anggaran</a></nav>
