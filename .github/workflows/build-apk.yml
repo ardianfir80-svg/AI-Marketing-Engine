@@ -30,7 +30,7 @@ jobs:
           const match = html.match(/<script>([\s\S]*?)<\/script>/);
           if (!match) throw new Error('Inline application script not found');
           new vm.Script(match[1], { filename: 'index.html' });
-          const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map(m => m[1]);
+          const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
           const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
           if (duplicates.length) throw new Error('Duplicate HTML IDs: ' + [...new Set(duplicates)].join(', '));
           for (const id of ['storeSelect','addStore','saveCampaign','saveProduct','balance','cap','target','reserve','backupAll','restoreAll','importCsv']) {
