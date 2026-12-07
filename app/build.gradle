@@ -5,12 +5,12 @@ android {
     compileSdk 35
 
     defaultConfig {
-        // Edisi migrasi dipasang berdampingan agar aplikasi lama tetap utuh.
-        applicationId 'com.calanda.aimarketing.next'
+        // Identitas paket baru agar tidak bentrok dengan instalasi uji bertanda tangan lama.
+        applicationId 'com.ardian.aimarketing'
         minSdk 23
         targetSdk 35
-        versionCode 2
-        versionName '2.0.1'
+        versionCode 3
+        versionName '2.0.2'
     }
 
     buildTypes {
