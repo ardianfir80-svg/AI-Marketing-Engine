@@ -1,16 +1,4 @@
 plugins { id 'com.android.application' }
-
-import java.util.Base64
-
-// Stable DEBUG-only signing key so APK updates from CI keep the same signature.
-// Never reuse this key for a Play Store/release build.
-def stableDebugKeystore = file("$buildDir/ame-debug.keystore")
-def stableDebugKeystoreB64 = file("debug.keystore.base64")
-if (!stableDebugKeystore.exists() && stableDebugKeystoreB64.exists()) {
-    stableDebugKeystore.parentFile.mkdirs()
-    stableDebugKeystore.bytes = Base64.decoder.decode(stableDebugKeystoreB64.text.trim())
-}
-
 android {
     namespace 'com.calanda.aimarketing'
     compileSdk 35
@@ -20,18 +8,5 @@ android {
         targetSdk 35
         versionCode 2
         versionName '1.0.1'
-    }
-    signingConfigs {
-        debug {
-            storeFile stableDebugKeystore
-            storePassword 'ameDebugOnly2026'
-            keyAlias 'ame-debug'
-            keyPassword 'ameDebugOnly2026'
-        }
-    }
-    buildTypes {
-        debug {
-            signingConfig signingConfigs.debug
-        }
     }
 }
