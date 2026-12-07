@@ -71,7 +71,7 @@ async function initDb() {
   `);
   await pool.query("DELETE FROM shopee_oauth_states WHERE created_at < NOW() - INTERVAL '30 minutes'");
 }
-async function shopeeRequest(path, { timestamp, accessToken = "", shopId = "", body = null }) {
+async function shopeeRequest(path, { timestamp, accessToken = "", signToken = accessToken, shopId = "", body = null, extraParams = {} }) {
   const params = new URLSearchParams({
     partner_id: String(PARTNER_ID),
     timestamp: String(timestamp),
