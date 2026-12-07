@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
-const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+const match = html.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(match, 'inline application script exists');
 const source = match[1];
 new vm.Script(source, { filename: 'index.html' });
@@ -41,10 +41,10 @@ function boot(storage) {
     if (!elements.has(id)) elements.set(id, new Element(id));
     return elements.get(id);
   };
-  for (const m of html.matchAll(/<(?:input|select)\\b[^>]*\\bid="([^"]+)"[^>]*>/g)) {
+  for (const m of html.matchAll(/<(?:input|select)\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
     const tag = m[0];
     const id = m[1];
-    const value = tag.match(/\\bvalue="([^"]*)"/);
+    const value = tag.match(/\bvalue="([^"]*)"/);
     if (value) get(id).value = value[1];
   }
   const document = {
