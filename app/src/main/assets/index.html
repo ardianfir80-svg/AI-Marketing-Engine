@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://esm.sh; style-src 'unsafe-inline'; img-src data:; connect-src https://ep-wild-paper-bijibwwc.neonauth.c-5.ap-southeast-1.aws.neon.tech; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://esm.sh; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#101d35"><title>AI Marketing Engine</title>
 <style>
 :root{--navy:#101d35;--navy2:#1b3457;--teal:#12b8a6;--bg:#f3f6fb;--card:#fff;--ink:#17243a;--muted:#718096;--line:#e6ebf2;--green:#087f5b;--red:#b42318;--shadow:0 8px 26px rgba(20,40,70,.06)}
@@ -101,7 +101,7 @@ html{scroll-behavior:smooth}body{background:radial-gradient(ellipse at 75% -15%,
 <div class="kpi"><div class="label">ROAS gabungan</div><strong id="roas">0,00x</strong><small>Omzet ÷ biaya iklan</small></div>
 <div class="kpi"><div class="label">Estimasi laba</div><strong id="profit">Rp0</strong><small>Setelah HPP, biaya, dan iklan</small></div>
 </section>
-<section class="card" id="integrasi"><div class="section-title"><h2>Integrasi Shopee</h2><span class="eyebrow">Maksimal 5 toko</span></div><div class="notice warn" id="connectionState">API Shopee belum terhubung pada build ini. Status ini akan berubah setelah otorisasi resmi dan backend integrasi diuji.</div><p class="muted">Hubungkan toko melalui otorisasi resmi Shopee Open Platform. Jangan masukkan password, OTP, cookie, Partner Key, atau token rahasia ke aplikasi Android. Rahasia API wajib disimpan di backend yang aman.</p><div class="statline"><span>Toko terdaftar lokal</span><b id="integrationStoreCount">1 / 5</b></div><div class="statline"><span>Katalog produk</span><b>Menunggu API</b></div><div class="statline"><span>Kontrol kampanye</span><b>Menunggu izin Ads API</b></div><div class="actions"><button class="btn secondary" id="integrationInfo" type="button">Petunjuk integrasi</button></div><div id="integrationHelp" class="notice info" hidden>Integrasi membutuhkan Partner ID, Partner Key yang disimpan di backend, endpoint callback HTTPS, otorisasi toko, serta izin API produk dan iklan. Setelah itu aplikasi dapat memuat katalog dan mengirim perintah iklan sesuai izin.</div></section>
+<section class="card" id="integrasi"><div class="section-title"><h2>Integrasi Shopee</h2><span class="eyebrow">Maksimal 5 toko</span></div><div class="notice warn" id="connectionState">Status koneksi Shopee akan diperiksa setelah Anda masuk.</div><p class="muted">Hubungkan toko melalui otorisasi resmi Shopee Open Platform. Jangan masukkan password, OTP, cookie, Partner Key, atau token rahasia ke aplikasi Android. Rahasia API wajib disimpan di backend yang aman.</p><div class="statline"><span>Toko terdaftar lokal</span><b id="integrationStoreCount">1 / 5</b></div><div class="statline"><span>Katalog produk</span><b>Menunggu API</b></div><div class="statline"><span>Kontrol kampanye</span><b>Menunggu izin Ads API</b></div><div class="actions"><button class="btn" id="connectShopee" type="button">Hubungkan toko Shopee</button><button class="btn secondary" id="refreshShopee" type="button">Perbarui daftar toko</button><button class="btn secondary" id="integrationInfo" type="button">Petunjuk integrasi</button></div><div id="connectedShops" class="muted" style="margin-top:12px">Masuk untuk melihat koneksi toko Shopee.</div><div id="integrationHelp" class="notice info" hidden>Integrasi membutuhkan Partner ID, Partner Key yang disimpan di backend, endpoint callback HTTPS, otorisasi toko, serta izin API produk dan iklan. Setelah itu aplikasi dapat memuat katalog dan mengirim perintah iklan sesuai izin.</div></section>
 <section class="card" id="kampanye"><div class="section-title"><h2>Catat performa kampanye</h2><span class="eyebrow">Input manual</span></div>
 <div class="grid"><div class="field"><label for="campName">Nama kampanye</label><input id="campName" maxlength="80" placeholder="GMV Max · Flat Shoes"></div><div class="field"><label for="campSpend">Biaya iklan (Rp)</label><input id="campSpend" type="number" min="0" step="1" value="0"></div><div class="field"><label for="campRevenue">Omzet iklan (Rp)</label><input id="campRevenue" type="number" min="0" step="1" value="0"></div><div class="field"><label for="campOrders">Pesanan dari iklan</label><input id="campOrders" type="number" min="0" step="1" value="0"></div><div class="field"><label for="campGross">Laba kotor sebelum iklan (Rp)</label><input id="campGross" type="number" min="0" step="1" value="0"></div></div>
 <div class="actions"><button class="btn" id="saveCampaign">Simpan kampanye</button></div><div id="campaignAdvice" class="notice info" style="margin-top:12px">Masukkan data untuk menghitung ROAS dan estimasi laba setelah iklan.</div><div id="campaigns"></div></section>
@@ -152,12 +152,60 @@ function resetAll(){if(confirm('Hapus data kampanye dan analisis produk untuk to
 $('recordAIDecision').addEventListener('click',recordAIDecision);$('integrationInfo').addEventListener('click',()=>{$('integrationHelp').hidden=!$('integrationHelp').hidden});$('storeSelect').addEventListener('change',e=>switchStore(e.target.value));$('addStore').addEventListener('click',addStore);$('saveCampaign').addEventListener('click',addCampaign);$('saveProduct').addEventListener('click',addProduct);$('exportCsv').addEventListener('click',exportCsv);$('backupAll').addEventListener('click',backupAll);$('restoreAll').addEventListener('click',()=>$('backupFile').click());$('backupFile').addEventListener('change',e=>{restoreAll(e.target.files&&e.target.files[0]);e.target.value=''});$('importCsv').addEventListener('click',()=>$('csvFile').click());$('csvFile').addEventListener('change',e=>{importLegacyCsv(e.target.files&&e.target.files[0]);e.target.value=''});$('resetAll').addEventListener('click',resetAll);['balance','cap','target','reserve'].forEach(id=>{$(id).addEventListener('input',renderBudget);$(id).addEventListener('change',()=>{renderBudget();persist()})});renderAll();
 </script><script type="module">
 import { createAuthClient } from "https://esm.sh/@neon/auth@0.8.2?bundle";
-const authClient = createAuthClient("https://ep-wild-paper-bijibwwc.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth");
+const authClient = createAuthClient(window.location.origin + "/api/auth");
 const el = id => document.getElementById(id);
 let signup = false;
-function error(message){el("authError").textContent=message||"Terjadi kesalahan. Coba lagi.";el("authError").style.display="block";}
+
+async function loadShopeeShops(){
+  const host=el("connectedShops");
+  const state=el("connectionState");
+  try{
+    const response=await fetch("/api/shopee/shops",{credentials:"same-origin",cache:"no-store"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error||"Gagal memuat daftar toko.");
+    host.replaceChildren();
+    const shops=Array.isArray(data.shops)?data.shops:[];
+    el("connectionState").textContent=shops.length?shops.length+" toko Shopee sudah terhubung.":"Belum ada toko Shopee yang dihubungkan.";
+    el("connectionState").className=shops.length?"notice":"notice warn";
+    el("integrasi").querySelectorAll(".statline b")[1].textContent=shops.length+" toko terhubung";
+    if(!shops.length){host.textContent="Belum ada toko. Tekan Hubungkan toko Shopee untuk memulai otorisasi resmi.";return;}
+    shops.forEach(shop=>{
+      const row=document.createElement("div");row.className="list-item";
+      const title=document.createElement("b");title.textContent=shop.shop_name||("Shop ID "+shop.shop_id);
+      const detail=document.createElement("div");detail.className="muted";detail.textContent="Shop ID: "+shop.shop_id+" · Token diperbarui: "+new Date(shop.updated_at).toLocaleString("id-ID");
+      const button=document.createElement("button");button.className="btn secondary";button.type="button";button.textContent="Muat katalog produk";
+      button.addEventListener("click",async()=>{
+        button.disabled=true;button.textContent="Memuat...";
+        try{
+          const r=await fetch("/api/shopee/products?shop_id="+encodeURIComponent(shop.shop_id),{credentials:"same-origin",cache:"no-store"});
+          const products=await r.json();if(!r.ok)throw new Error(products.error||"Gagal memuat katalog");
+          const list=Array.isArray(products.response?.item)?products.response.item:(products.response?.item_list||products.item_list||[]);
+          detail.textContent="Shop ID: "+shop.shop_id+" · Produk pada halaman ini: "+list.length+" · "+(products.response?.has_next?"Masih ada halaman berikutnya":"Halaman terakhir");
+          button.textContent="Katalog berhasil dimuat";
+        }catch(e){detail.textContent=e.message;button.textContent="Coba muat katalog lagi";}
+        finally{button.disabled=false;}
+      });
+      row.append(title,detail,button);host.append(row);
+    });
+  }catch(e){
+    if(responseStatusUnauthorized(e)){state.textContent="Masuk untuk melihat toko Shopee yang terhubung.";state.className="notice warn";}
+    else {host.textContent=e.message;state.textContent="API belum siap atau sesi login perlu diperbarui.";state.className="notice warn";}
+  }
+}
+function responseStatusUnauthorized(error){return /masuk|sesi|login|unauthorized/i.test(String(error&&error.message||""));}
+el("connectShopee").addEventListener("click",async()=>{
+  const button=el("connectShopee");button.disabled=true;button.textContent="Menyiapkan koneksi...";
+  try{
+    const response=await fetch("/api/shopee/connect",{credentials:"same-origin",cache:"no-store"});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"API belum siap.");
+    if(!data.authorizationUrl)throw new Error("URL otorisasi Shopee tidak tersedia.");
+    window.location.assign(data.authorizationUrl);
+  }catch(e){el("connectionState").textContent=e.message;el("connectionState").className="notice warn";button.disabled=false;button.textContent="Hubungkan toko Shopee";}
+});
+el("refreshShopee").addEventListener("click",loadShopeeShops);
+\nfunction error(message){el("authError").textContent=message||"Terjadi kesalahan. Coba lagi.";el("authError").style.display="block";}
 function mode(value){signup=value;el("authTitle").textContent=value?"Buat akun baru":"Masuk ke AI Marketing Engine";el("authSubtitle").textContent=value?"Daftar menggunakan email dan password.":"Gunakan email dan password untuk mengakses dashboard pemasaran.";el("authNameWrap").hidden=!value;el("authName").required=value;el("authPassword").autocomplete=value?"new-password":"current-password";el("authSubmit").textContent=value?"Buat akun":"Masuk";el("authSwitch").textContent=value?"Sudah punya akun? Masuk":"Belum punya akun? Daftar";el("authError").style.display="none";}
-function enter(user){document.body.classList.remove("auth-required");el("authGate").style.display="none";el("authUserBar").hidden=false;el("authUserLabel").textContent=user.name||user.email||"Pengguna";}
+function enter(user){document.body.classList.remove("auth-required");el("authGate").style.display="none";el("authUserBar").hidden=false;el("authUserLabel").textContent=user.name||user.email||"Pengguna";loadShopeeShops();}
 async function restore(){try{const r=await authClient.getSession();if(r.error)throw r.error;const user=r.data?.user||r.data?.session?.user;if(user)enter(user);}catch(e){error("Tidak dapat memeriksa sesi. Periksa koneksi internet lalu coba masuk kembali.");}}
 el("authSwitch").addEventListener("click",()=>mode(!signup));
 el("authForm").addEventListener("submit",async e=>{e.preventDefault();el("authError").style.display="none";el("authSubmit").disabled=true;el("authSubmit").textContent="Memproses...";try{const email=el("authEmail").value.trim().toLowerCase(),password=el("authPassword").value;let r;if(signup){const name=el("authName").value.trim();if(!name)throw new Error("Nama wajib diisi.");r=await authClient.signUp.email({name,email,password});}else{r=await authClient.signIn.email({email,password});}if(r.error)throw new Error(r.error.message||"Email atau password tidak valid.");const sr=await authClient.getSession();if(sr.error)throw sr.error;const user=sr.data?.user||r.data?.user;if(!user)throw new Error("Sesi belum tersedia. Coba masuk kembali.");enter(user);}catch(e){error(e.message||"Gagal memproses akun. Periksa email, password, dan koneksi.");}finally{el("authSubmit").disabled=false;el("authSubmit").textContent=signup?"Buat akun":"Masuk";}});
