@@ -43,6 +43,8 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000
           fi
       - uses: gradle/actions/setup-gradle@v4
+      - name: Validate backend JavaScript
+        run: node --check backend/server.js
       - name: Validate embedded JavaScript and HTML IDs
         run: |
           node <<'NODE'
