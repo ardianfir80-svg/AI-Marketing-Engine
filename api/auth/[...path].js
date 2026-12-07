@@ -27,7 +27,7 @@ module.exports = async function authProxy(req, res) {
       ? upstream.headers.getSetCookie()
       : (upstream.headers.get("set-cookie") ? [upstream.headers.get("set-cookie")] : []);
     for (const cookie of cookies) {
-      const rewritten = cookie.replace(/;\\s*Domain=[^;]+/ig, "");
+      const rewritten = cookie.replace(/;\s*Domain=[^;]+/ig, "");
       res.append("Set-Cookie", rewritten);
     }
     const contentType = upstream.headers.get("content-type");
