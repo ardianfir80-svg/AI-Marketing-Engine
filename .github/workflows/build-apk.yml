@@ -38,6 +38,8 @@ jobs:
           }
           console.log('HTML/JS validation passed; ' + ids.length + ' unique IDs checked.');
           NODE
+      - name: Run Shopee Ads regression tests
+        run: node scripts/smoke-test.js
       - name: Build installable migration APK
         run: gradle assembleDebug
       - name: Upload APK
