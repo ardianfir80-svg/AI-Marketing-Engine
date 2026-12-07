@@ -135,7 +135,7 @@ if(!stores.length)stores=[{id:'store-1',name:'calanda.store',items:[],campaigns:
 let currentStoreId=localStorage.getItem('ame_current_store')||stores[0].id;
 if(!stores.some(s=>s.id===currentStoreId))currentStoreId=stores[0].id;
 let currentStore=stores.find(s=>s.id===currentStoreId),items=currentStore.items,campaigns=currentStore.campaigns;
-function persist(){try{currentStore.items=items;currentStore.campaigns=campaigns;localStorage.setItem('ame_stores',JSON.stringify(stores));localStorage.setItem('ame_current_store',currentStoreId);localStorage.setItem('ame_local_updated_at',String(Date.now()));saveOfflineSnapshot();if(window.ameSyncRequested)window.ameSyncRequested();return true}catch(e){alert('Penyimpanan perangkat penuh atau tidak tersedia. Ekspor data lalu kosongkan ruang.');return false}}
+function persist(){try{currentStore.items=items;currentStore.campaigns=campaigns;localStorage.setItem('ame_stores',JSON.stringify(stores));localStorage.setItem('ame_current_store',currentStoreId);localStorage.setItem('ame_local_updated_at',String(Date.now()));localStorage.setItem('ame_local_dirty','1');saveOfflineSnapshot();if(window.ameSyncRequested)window.ameSyncRequested();return true}catch(e){alert('Penyimpanan perangkat penuh atau tidak tersedia. Ekspor data lalu kosongkan ruang.');return false}}
 let offlineDbPromise=null;
 function openOfflineDb(){if(!('indexedDB' in window))return Promise.reject(new Error('IndexedDB tidak tersedia'));if(offlineDbPromise)return offlineDbPromise;offlineDbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open('ame_offline_v1',1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('snapshots'))db.createObjectStore('snapshots',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Gagal membuka database lokal'));});return offlineDbPromise}
 function saveOfflineSnapshot(){const snapshot={id:'main',updatedAt:Date.now(),stores:JSON.parse(JSON.stringify(stores)),currentStoreId};openOfflineDb().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').put(snapshot);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})).then(()=>{const el=$('localStoreState');if(el)el.textContent='IndexedDB + cadangan lokal aktif'}).catch(()=>{const el=$('localStoreState');if(el)el.textContent='LocalStorage aktif (cadangan IndexedDB gagal)'})}
@@ -222,15 +222,31 @@ el("refreshShopee").addEventListener("click",loadShopeeShops);
   if(!Array.isArray(stores)||!stores.length)return;
   window.ameSyncBusy=true;
   try{
-    const updatedAt=Number(localStorage.getItem('ame_local_updated_at')||Date.now());
+    let updatedAt=Number(localStorage.getItem('ame_local_updated_at')||0);
+    const dirty=localStorage.getItem('ame_local_dirty')==='1';
+    if(!dirty){
+      const check=await fetch('/api/sync',{credentials:'same-origin',cache:'no-store'});
+      if(check.status===401){const n=el('localStoreState');if(n)n.textContent='Tersimpan lokal · login cloud diperlukan';return}
+      if(!check.ok)throw new Error('Tidak dapat memeriksa data cloud');
+      const remoteData=await check.json();
+      const remote=remoteData.snapshot;
+      if(remote&&Number(remote.client_updated_at)>updatedAt){
+        const payload=remote.payload||{};
+        if(Array.isArray(payload.stores)&&payload.stores.length){localStorage.setItem('ame_stores',JSON.stringify(payload.stores));localStorage.setItem('ame_current_store',payload.currentStoreId||payload.stores[0].id||'store-1');localStorage.setItem('ame_local_updated_at',String(remote.client_updated_at));localStorage.removeItem('ame_local_dirty');location.reload();return}
+      }
+      if(remote&&Number(remote.client_updated_at)===updatedAt){const n=el('localStoreState');if(n)n.textContent='Tersimpan lokal · sudah sinkron ke Neon';return}
+    }
+    stores=JSON.parse(localStorage.getItem('ame_stores')||'[]');
+    updatedAt=Number(localStorage.getItem('ame_local_updated_at')||Date.now());
     const response=await fetch('/api/sync',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},cache:'no-store',body:JSON.stringify({updatedAt,stores,currentStoreId:localStorage.getItem('ame_current_store')||stores[0].id})});
     const data=await response.json().catch(()=>({}));
     if(response.status===401){const n=el('localStoreState');if(n)n.textContent='Tersimpan lokal · login cloud diperlukan';return}
     if(!response.ok)throw new Error(data.error||'Sinkronisasi gagal');
     if(data.conflict&&data.snapshot&&Number(data.snapshot.client_updated_at)>updatedAt){
       const remote=data.snapshot.payload||{};
-      if(Array.isArray(remote.stores)){localStorage.setItem('ame_stores',JSON.stringify(remote.stores));localStorage.setItem('ame_current_store',remote.currentStoreId||remote.stores[0]?.id||'store-1');localStorage.setItem('ame_local_updated_at',String(data.snapshot.client_updated_at));location.reload();return}
+      if(Array.isArray(remote.stores)){localStorage.setItem('ame_stores',JSON.stringify(remote.stores));localStorage.setItem('ame_current_store',remote.currentStoreId||remote.stores[0]?.id||'store-1');localStorage.setItem('ame_local_updated_at',String(data.snapshot.client_updated_at));localStorage.removeItem('ame_local_dirty');location.reload();return}
     }
+    localStorage.removeItem('ame_local_dirty');
     const n=el('localStoreState');if(n)n.textContent='Tersimpan lokal · tersinkron ke Neon';
   }catch(e){const n=el('localStoreState');if(n)n.textContent='Tersimpan lokal · sinkronisasi tertunda'}
   finally{window.ameSyncBusy=false}
