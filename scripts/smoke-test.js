@@ -55,7 +55,8 @@ function boot(storage) {
   const context = {
     document,
     localStorage: storage,
-    window: {},
+    window: { addEventListener() {}, dispatchEvent() {} },
+    navigator: { onLine: true },
     URL: { createObjectURL: () => 'blob:test', revokeObjectURL: () => {} },
     Blob: class Blob { constructor(parts, options) { this.parts = parts; this.options = options; } },
     FileReader: class FileReader {},
