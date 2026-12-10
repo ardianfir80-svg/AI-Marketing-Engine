@@ -290,7 +290,7 @@ app.post("/api/social/posts", requireAppKey, async (req, res, next) => {
 app.get("/api/social/posts", requireAppKey, async (req, res, next) => {
   try {
     const status = typeof req.query.status === "string" ? req.query.status : null;
-    const allowed = ["draft","pending_approval","approved","scheduled","cancelled"];
+    const allowed = ["draft","pending_approval","approved","scheduled","publishing","published","failed","needs_review","cancelled"];
     if (status && !allowed.includes(status)) return res.status(400).json({ error: "Filter status tidak valid" });
     const result = await pool.query(`
       SELECT id,platform,caption,media_urls,scheduled_at,status,approved_at,attempt_count,provider_post_id,provider_post_url,last_error,published_at,created_at,updated_at
