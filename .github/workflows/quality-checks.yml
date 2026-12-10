@@ -30,7 +30,7 @@ jobs:
           node-version: "22"
 
       - name: Validate backend JavaScript
-        run: node --check backend/server.js
+        run: node --check backend/server.js && node --check backend/social-publishers.js
 
       - name: Run application regression tests
         run: node scripts/smoke-test.js
