@@ -38,15 +38,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Scan source and dependency manifests
-        uses: aquasecurity/trivy-action@v0.28.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,misconfig,secret
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          format: table
+        run: |
+          docker run --rm -v "${PWD}:/work" -w /work aquasec/trivy:0.69.3 fs \
+            --scanners vuln,misconfig,secret \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --format table .
 
   dependency-review:
     name: Block vulnerable dependency changes
