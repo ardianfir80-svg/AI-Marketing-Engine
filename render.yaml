@@ -25,6 +25,8 @@ services:
         sync: false
       - key: APP_BASE_URL
         sync: false
+      - key: MEDIA_ALLOWED_HOSTS
+        sync: false
       - key: META_GRAPH_VERSION
         value: v27.0
       - key: META_FACEBOOK_PAGE_ID
