@@ -15,13 +15,26 @@ function required(name) {
 async function jsonRequest(url, options = {}) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(45000) });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error || data.error_description) {
+  if (!response.ok || (data.error && data.error.code !== "ok") || data.error_description) {
     const error = new Error(data.error?.message || data.error_description || `Provider HTTP ${response.status}`);
     error.status = response.status;
     error.providerCode = data.error?.code || data.error || null;
     throw error;
   }
   return data;
+}
+function assertAllowedMediaUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { throw new Error("URL media tidak valid"); }
+  const allowed = (process.env.MEDIA_ALLOWED_HOSTS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443") ||
+      !allowed.some(domain => host === domain || host.endsWith(`.${domain}`))) {
+    const error = new Error("Host media tidak ada dalam MEDIA_ALLOWED_HOSTS atau URL bukan HTTPS aman");
+    error.code = "MEDIA_HOST_NOT_ALLOWED";
+    throw error;
+  }
+  return url.toString();
 }
 function firstMedia(post) {
   const media = Array.isArray(post.media_urls) ? post.media_urls : [];
@@ -30,7 +43,7 @@ function firstMedia(post) {
     error.code = "MEDIA_REQUIRED";
     throw error;
   }
-  return media[0];
+  return assertAllowedMediaUrl(media[0]);
 }
 function looksLikeVideo(url) {
   return /\.(mp4|mov|m4v|webm)(?:$|[?#])/i.test(url);
@@ -170,7 +183,8 @@ async function publishYouTube(post) {
     error.code = "MEDIA_TYPE_UNSUPPORTED";
     throw error;
   }
-  const fileResponse = await fetch(mediaUrl, { signal: AbortSignal.timeout(60000) });
+  const fileResponse = await fetch(mediaUrl, { redirect: "manual", signal: AbortSignal.timeout(60000) });
+  if (fileResponse.status >= 300 && fileResponse.status < 400) throw new Error("URL video tidak boleh mengalihkan ke host lain");
   if (!fileResponse.ok) throw new Error("Gagal mengambil file video dari penyimpanan media");
   const bytes = await readLimitedBody(fileResponse, MAX_VIDEO_BYTES);
   if (!bytes.length) throw new Error("File video kosong");
