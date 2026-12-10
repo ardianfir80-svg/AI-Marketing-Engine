@@ -1,0 +1,15 @@
+# Local environment and credentials
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+local.properties
+credentials.json
+secrets.json
