@@ -13,6 +13,7 @@ The backend now has a scheduled publishing queue and server-side provider adapte
 All API endpoints require `Authorization: Bearer APP_API_KEY`. Provider credentials belong only in the backend hosting provider's encrypted environment secrets, never in Android assets, browser code, Git commits, or APKs.
 
 ## Required Render environment variables
+- Media security: `MEDIA_ALLOWED_HOSTS` (comma-separated exact CDN/storage domains, e.g. `media.example.com,cdn.example.com`); media URLs outside this allowlist are rejected.
 - Facebook Pages: `META_FACEBOOK_PAGE_ID`, `META_PAGE_ACCESS_TOKEN`
 - Instagram professional account: `META_INSTAGRAM_USER_ID`, and the Meta Page access token above
 - TikTok: `TIKTOK_ACCESS_TOKEN`, optional `TIKTOK_PRIVACY_LEVEL`
@@ -25,7 +26,7 @@ The `render.yaml` declares these values as unsynced secrets (except safe default
 - Instagram publishing requires an eligible professional account, media URL reachable by Meta, and the correct Meta permissions/account linkage.
 - TikTok Direct Post requires `video.publish`, creator-info lookup, user authorization, a verified media domain for `PULL_FROM_URL`, and TikTok app audit for public visibility. The default privacy is `SELF_ONLY`; configure another privacy level only when returned by the creator-info endpoint and after the app meets TikTok UX/audit requirements.
 - YouTube uses OAuth refresh tokens and resumable video upload. The default privacy is `private`; set `YOUTUBE_DEFAULT_PRIVACY` to `public` or `unlisted` only after the channel owner explicitly chooses that behavior.
-- Video media must be publicly reachable over HTTPS by the platform. The YouTube worker currently limits fetched video files to 256 MB.
+- Media must be publicly reachable over HTTPS and its hostname must be in `MEDIA_ALLOWED_HOSTS`. Avoid redirecting media URLs; YouTube downloads reject redirects to prevent server-side request forgery. The YouTube worker currently limits fetched video files to 256 MB.
 - Tokens can expire or be revoked. Meta and TikTok token refresh/re-consent flows still need to be completed; rotate or reconnect credentials when the provider rejects them.
 - Scheduled posts are not created until the owner approves them. No provider credentials or social accounts have been connected by this code change.
 
