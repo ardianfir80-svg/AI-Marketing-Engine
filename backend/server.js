@@ -310,7 +310,7 @@ app.post("/api/social/posts/:id/approve", requireAppKey, async (req, res, next) 
       UPDATE social_posts
       SET status=CASE WHEN scheduled_at IS NOT NULL THEN 'scheduled' ELSE 'approved' END,
           approved_at=NOW(), updated_at=NOW()
-      WHERE id=$1 AND status='pending_approval'
+      WHERE id=$1 AND status IN ('draft','pending_approval')
       RETURNING id,platform,caption,media_urls,scheduled_at,status,approved_at
     `, [req.params.id]);
     if (!result.rowCount) return res.status(409).json({ error: "Posting tidak ditemukan atau bukan menunggu persetujuan" });
@@ -361,7 +361,6 @@ async function processSocialQueue() {
     for (const post of claimed) {
       try {
         const published = await publishSocialPost(post);
-        await pool.query("BEGIN");
         await pool.query(`
           UPDATE social_posts SET status='published', provider_post_id=$2, provider_post_url=$3,
             published_at=NOW(), last_error=NULL, next_attempt_at=NULL, updated_at=NOW()
@@ -371,9 +370,7 @@ async function processSocialQueue() {
           INSERT INTO social_post_attempts(post_id,platform,outcome,provider_post_id)
           VALUES($1,$2,'published',$3)
         `, [post.id, post.platform, published.id || null]);
-        await pool.query("COMMIT");
       } catch (error) {
-        try { await pool.query("ROLLBACK"); } catch {}
         const message = String(error.message || "Provider error").slice(0, 1000);
         const needsReview = error.code === "PROVIDER_PENDING";
         const retryable = !needsReview && (error.status === 429 || error.status >= 500 || error.name === "TypeError");
