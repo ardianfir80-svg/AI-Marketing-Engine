@@ -111,7 +111,20 @@ async function publishTikTok(post) {
     })
   });
   if (!initialized.data?.publish_id) throw new Error("TikTok tidak mengembalikan publish_id");
-  return { id: initialized.data.publish_id, url: null, status: "processing" };
+  for (let i = 0; i < 36; i++) {
+    await sleep(5000);
+    const status = await jsonRequest("https://open.tiktokapis.com/v2/post/publish/status/fetch/", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "content-type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ publish_id: initialized.data.publish_id })
+    });
+    const state = status.data?.status;
+    if (state === "PUBLISH_COMPLETE") return { id: initialized.data.publish_id, url: null };
+    if (state === "FAILED") throw new Error(status.data?.fail_reason || "Publikasi TikTok gagal");
+  }
+  const timeout = new Error("Status publikasi TikTok belum final; periksa dashboard TikTok sebelum mencoba ulang agar tidak menggandakan posting");
+  timeout.code = "PROVIDER_PENDING";
+  throw timeout;
 }
 
 async function getYouTubeAccessToken() {
