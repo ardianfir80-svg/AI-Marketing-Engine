@@ -263,8 +263,8 @@ function validHttpsMediaUrls(value) {
   return value;
 }
 
-// Creates a content draft or a post awaiting explicit owner approval.
-// Actual publishing is deliberately handled by provider adapters added after OAuth approval.
+// Creates a draft or a scheduled post awaiting explicit owner approval.
+// Approved posts are handled by the server-side provider worker below.
 app.post("/api/social/posts", requireAppKey, async (req, res, next) => {
   try {
     const { platform, caption, mediaUrls, scheduledAt } = req.body || {};
