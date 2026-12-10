@@ -84,7 +84,7 @@ jobs:
           sha256sum "$APK"
 
       - name: Upload APK and reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: AI-Marketing-Engine-QA-${{ github.run_number }}
           path: |
