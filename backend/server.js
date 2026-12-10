@@ -69,6 +69,22 @@ async function initDb() {
     );
   `);
   await pool.query("DELETE FROM shopee_oauth_states WHERE created_at < NOW() - INTERVAL '30 minutes'");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS social_posts (
+      id BIGSERIAL PRIMARY KEY,
+      platform TEXT NOT NULL CHECK (platform IN ('facebook','instagram','tiktok','youtube')),
+      caption TEXT NOT NULL,
+      media_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+      scheduled_at TIMESTAMPTZ,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','pending_approval','approved','scheduled','cancelled')),
+      approved_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS social_posts_status_schedule_idx
+      ON social_posts(status, scheduled_at);
+  `);
+
 }
 async function shopeeRequest(path, { timestamp, accessToken = "", signToken = accessToken, shopId = "", body = null, extraParams = {} }) {
   const params = new URLSearchParams({
@@ -200,6 +216,91 @@ app.get("/api/shopee/products", requireAppKey, async (req, res, next) => {
       extraParams: { offset: String(offset), page_size: String(pageSize), item_status: "NORMAL" }
     });
     res.json(data);
+  } catch (e) { next(e); }
+});
+
+
+function validHttpsMediaUrls(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 10) return null;
+  for (const item of value) {
+    if (typeof item !== "string" || item.length > 2048) return null;
+    try { if (new URL(item).protocol !== "https:") return null; }
+    catch { return null; }
+  }
+  return value;
+}
+
+// Creates a content draft or a post awaiting explicit owner approval.
+// Actual publishing is deliberately handled by provider adapters added after OAuth approval.
+app.post("/api/social/posts", requireAppKey, async (req, res, next) => {
+  try {
+    const { platform, caption, mediaUrls, scheduledAt } = req.body || {};
+    const allowed = ["facebook", "instagram", "tiktok", "youtube"];
+    if (!allowed.includes(platform)) return res.status(400).json({ error: "Platform tidak didukung" });
+    if (typeof caption !== "string" || !caption.trim() || caption.length > 10000) {
+      return res.status(400).json({ error: "caption wajib diisi (maksimal 10.000 karakter)" });
+    }
+    const urls = validHttpsMediaUrls(mediaUrls);
+    if (!urls) return res.status(400).json({ error: "mediaUrls harus berupa maksimal 10 URL HTTPS" });
+    let date = null;
+    if (scheduledAt !== undefined && scheduledAt !== null && scheduledAt !== "") {
+      date = new Date(scheduledAt);
+      if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) {
+        return res.status(400).json({ error: "scheduledAt harus berupa waktu mendatang yang valid" });
+      }
+    }
+    const status = date ? "pending_approval" : "draft";
+    const result = await pool.query(`
+      INSERT INTO social_posts(platform,caption,media_urls,scheduled_at,status)
+      VALUES($1,$2,$3::jsonb,$4,$5)
+      RETURNING id,platform,caption,media_urls,scheduled_at,status,created_at
+    `, [platform, caption.trim(), JSON.stringify(urls), date, status]);
+    res.status(201).json({ post: result.rows[0], note: "Konten tersimpan. Belum diterbitkan ke platform." });
+  } catch (e) { next(e); }
+});
+
+app.get("/api/social/posts", requireAppKey, async (req, res, next) => {
+  try {
+    const status = typeof req.query.status === "string" ? req.query.status : null;
+    const allowed = ["draft","pending_approval","approved","scheduled","cancelled"];
+    if (status && !allowed.includes(status)) return res.status(400).json({ error: "Filter status tidak valid" });
+    const result = await pool.query(`
+      SELECT id,platform,caption,media_urls,scheduled_at,status,approved_at,created_at,updated_at
+      FROM social_posts
+      WHERE ($1::text IS NULL OR status=$1)
+      ORDER BY COALESCE(scheduled_at,created_at) ASC
+      LIMIT 100
+    `, [status]);
+    res.json({ posts: result.rows });
+  } catch (e) { next(e); }
+});
+
+app.post("/api/social/posts/:id/approve", requireAppKey, async (req, res, next) => {
+  try {
+    if (!/^\\d+$/.test(req.params.id)) return res.status(400).json({ error: "ID posting tidak valid" });
+    const result = await pool.query(`
+      UPDATE social_posts
+      SET status=CASE WHEN scheduled_at IS NOT NULL THEN 'scheduled' ELSE 'approved' END,
+          approved_at=NOW(), updated_at=NOW()
+      WHERE id=$1 AND status='pending_approval'
+      RETURNING id,platform,caption,media_urls,scheduled_at,status,approved_at
+    `, [req.params.id]);
+    if (!result.rowCount) return res.status(409).json({ error: "Posting tidak ditemukan atau bukan menunggu persetujuan" });
+    res.json({ post: result.rows[0], note: "Persetujuan dicatat. Penerbitan otomatis memerlukan konektor platform yang telah diotorisasi." });
+  } catch (e) { next(e); }
+});
+
+app.post("/api/social/posts/:id/cancel", requireAppKey, async (req, res, next) => {
+  try {
+    if (!/^\\d+$/.test(req.params.id)) return res.status(400).json({ error: "ID posting tidak valid" });
+    const result = await pool.query(`
+      UPDATE social_posts SET status='cancelled',updated_at=NOW()
+      WHERE id=$1 AND status IN ('draft','pending_approval','approved','scheduled')
+      RETURNING id,status
+    `, [req.params.id]);
+    if (!result.rowCount) return res.status(404).json({ error: "Posting tidak ditemukan atau sudah tidak dapat dibatalkan" });
+    res.json({ post: result.rows[0] });
   } catch (e) { next(e); }
 });
 
