@@ -139,6 +139,29 @@ async function getYouTubeAccessToken() {
   });
   return token.access_token;
 }
+async function readLimitedBody(response, maxBytes) {
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > maxBytes) throw new Error("Ukuran video melebihi batas worker 256 MB");
+  if (!response.body) throw new Error("Penyimpanan media tidak mengembalikan isi video");
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Ukuran video melebihi batas worker 256 MB");
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, total);
+}
 async function publishYouTube(post) {
   const token = await getYouTubeAccessToken();
   const mediaUrl = firstMedia(post);
@@ -149,8 +172,8 @@ async function publishYouTube(post) {
   }
   const fileResponse = await fetch(mediaUrl, { signal: AbortSignal.timeout(60000) });
   if (!fileResponse.ok) throw new Error("Gagal mengambil file video dari penyimpanan media");
-  const bytes = Buffer.from(await fileResponse.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_VIDEO_BYTES) throw new Error("Ukuran video harus di antara 1 byte dan 256 MB untuk batas worker ini");
+  const bytes = await readLimitedBody(fileResponse, MAX_VIDEO_BYTES);
+  if (!bytes.length) throw new Error("File video kosong");
   const mime = fileResponse.headers.get("content-type") || "video/mp4";
   const metadata = {
     snippet: { title: (post.caption.split("\n")[0] || "Video baru").slice(0, 100), description: post.caption, categoryId: "22" },
