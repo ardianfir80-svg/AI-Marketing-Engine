@@ -250,10 +250,15 @@ app.get("/api/shopee/products", requireAppKey, async (req, res, next) => {
 function validHttpsMediaUrls(value) {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 10) return null;
+  const allowed = (process.env.MEDIA_ALLOWED_HOSTS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
   for (const item of value) {
     if (typeof item !== "string" || item.length > 2048) return null;
-    try { if (new URL(item).protocol !== "https:") return null; }
-    catch { return null; }
+    try {
+      const url = new URL(item);
+      const host = url.hostname.toLowerCase();
+      if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443") ||
+          !allowed.some(domain => host === domain || host.endsWith(`.${domain}`))) return null;
+    } catch { return null; }
   }
   return value;
 }
