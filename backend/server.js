@@ -278,7 +278,7 @@ app.get("/api/social/posts", requireAppKey, async (req, res, next) => {
 
 app.post("/api/social/posts/:id/approve", requireAppKey, async (req, res, next) => {
   try {
-    if (!/^\\d+$/.test(req.params.id)) return res.status(400).json({ error: "ID posting tidak valid" });
+    if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: "ID posting tidak valid" });
     const result = await pool.query(`
       UPDATE social_posts
       SET status=CASE WHEN scheduled_at IS NOT NULL THEN 'scheduled' ELSE 'approved' END,
@@ -293,7 +293,7 @@ app.post("/api/social/posts/:id/approve", requireAppKey, async (req, res, next) 
 
 app.post("/api/social/posts/:id/cancel", requireAppKey, async (req, res, next) => {
   try {
-    if (!/^\\d+$/.test(req.params.id)) return res.status(400).json({ error: "ID posting tidak valid" });
+    if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: "ID posting tidak valid" });
     const result = await pool.query(`
       UPDATE social_posts SET status='cancelled',updated_at=NOW()
       WHERE id=$1 AND status IN ('draft','pending_approval','approved','scheduled')
