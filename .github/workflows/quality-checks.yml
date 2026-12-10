@@ -1,0 +1,94 @@
+name: AI Marketing Engine Quality Checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "19 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-marketing-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate backend JavaScript
+        run: node --check backend/server.js
+
+      - name: Run application regression tests
+        run: node scripts/smoke-test.js
+
+      - name: Validate embedded HTML and JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
+          const match = html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i);
+          if (!match) throw new Error('Inline application script not found');
+          new vm.Script(match[1], { filename: 'index.html' });
+          const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+          const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
+          if (duplicates.length) throw new Error('Duplicate HTML IDs: ' + [...new Set(duplicates)].join(', '));
+          for (const id of ['storeSelect','addStore','saveCampaign','saveProduct','balance','cap','target','reserve','backupAll','restoreAll','importCsv']) {
+            if (!ids.includes(id)) throw new Error('Required control missing: ' + id);
+          }
+          console.log('HTML/JS validation passed; ' + ids.length + ' IDs checked.');
+          NODE
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Android lint, unit tests, and build
+        run: gradle lintDebug testDebugUnitTest assembleDebug --stacktrace
+
+      - name: Verify APK package and signature
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          file "$APK" | grep -q "Android package"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.calanda.aimarketing.next'"
+          sha256sum "$APK"
+
+      - name: Upload APK and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Marketing-Engine-QA-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/reports/
+          if-no-files-found: error
+          retention-days: 30
