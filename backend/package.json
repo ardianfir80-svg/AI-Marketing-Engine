@@ -6,7 +6,7 @@
   "engines": { "node": ">=20" },
   "scripts": { "start": "node server.js", "check": "node --check server.js" },
   "dependencies": {
-    "express": "^4.21.2",
+    "express": "^5.3.0",
     "helmet": "^8.0.0",
     "pg": "^8.13.1"
   }
