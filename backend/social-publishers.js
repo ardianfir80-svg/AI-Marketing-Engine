@@ -96,7 +96,7 @@ async function publishTikTok(post) {
     body: "{}"
   });
   const options = creator.data?.privacy_level_options || [];
-  const privacy = process.env.TIKTOK_PRIVACY_LEVEL || "PUBLIC_TO_EVERYONE";
+  const privacy = process.env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY";
   if (!options.includes(privacy)) {
     const error = new Error("Privasi TikTok yang dikonfigurasi tidak tersedia untuk akun ini");
     error.code = "TIKTOK_PRIVACY_NOT_ALLOWED";
