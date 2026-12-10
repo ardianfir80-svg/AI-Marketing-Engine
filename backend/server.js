@@ -99,7 +99,8 @@ async function initDb() {
     ALTER TABLE social_posts DROP CONSTRAINT IF EXISTS social_posts_status_check;
     ALTER TABLE social_posts ADD CONSTRAINT social_posts_status_check
       CHECK (status IN ('draft','pending_approval','approved','scheduled','publishing','published','failed','needs_review','cancelled'));
-    CREATE INDEX IF NOT EXISTS social_posts_status_schedule_idx
+    DROP INDEX IF EXISTS social_posts_status_schedule_idx;
+    CREATE INDEX social_posts_status_schedule_idx
       ON social_posts(status, scheduled_at, next_attempt_at);
     CREATE TABLE IF NOT EXISTS social_post_attempts (
       id BIGSERIAL PRIMARY KEY,
