@@ -2,6 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import pg from "pg";
 import crypto from "node:crypto";
+import { isProviderConfigured, publishSocialPost } from "./social-publishers.js";
 
 const { Pool } = pg;
 const app = express();
@@ -76,13 +77,39 @@ async function initDb() {
       caption TEXT NOT NULL,
       media_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
       scheduled_at TIMESTAMPTZ,
-      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','pending_approval','approved','scheduled','cancelled')),
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','pending_approval','approved','scheduled','publishing','published','failed','needs_review','cancelled')),
       approved_at TIMESTAMPTZ,
+      attempt_count INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 5,
+      next_attempt_at TIMESTAMPTZ,
+      provider_post_id TEXT,
+      provider_post_url TEXT,
+      last_error TEXT,
+      published_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS attempt_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS max_attempts INTEGER NOT NULL DEFAULT 5;
+    ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ;
+    ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS provider_post_id TEXT;
+    ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS provider_post_url TEXT;
+    ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS last_error TEXT;
+    ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;
+    ALTER TABLE social_posts DROP CONSTRAINT IF EXISTS social_posts_status_check;
+    ALTER TABLE social_posts ADD CONSTRAINT social_posts_status_check
+      CHECK (status IN ('draft','pending_approval','approved','scheduled','publishing','published','failed','needs_review','cancelled'));
     CREATE INDEX IF NOT EXISTS social_posts_status_schedule_idx
-      ON social_posts(status, scheduled_at);
+      ON social_posts(status, scheduled_at, next_attempt_at);
+    CREATE TABLE IF NOT EXISTS social_post_attempts (
+      id BIGSERIAL PRIMARY KEY,
+      post_id BIGINT NOT NULL REFERENCES social_posts(id) ON DELETE CASCADE,
+      platform TEXT NOT NULL,
+      outcome TEXT NOT NULL CHECK (outcome IN ('published','retrying','failed','needs_review')),
+      provider_post_id TEXT,
+      error_message TEXT,
+      attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 
 }
@@ -256,7 +283,7 @@ app.post("/api/social/posts", requireAppKey, async (req, res, next) => {
       VALUES($1,$2,$3::jsonb,$4,$5)
       RETURNING id,platform,caption,media_urls,scheduled_at,status,created_at
     `, [platform, caption.trim(), JSON.stringify(urls), date, status]);
-    res.status(201).json({ post: result.rows[0], note: "Konten tersimpan. Belum diterbitkan ke platform." });
+    res.status(201).json({ post: result.rows[0], note: "Konten tersimpan. Jadwal akan menunggu persetujuan sebelum diterbitkan." });
   } catch (e) { next(e); }
 });
 
@@ -266,7 +293,7 @@ app.get("/api/social/posts", requireAppKey, async (req, res, next) => {
     const allowed = ["draft","pending_approval","approved","scheduled","cancelled"];
     if (status && !allowed.includes(status)) return res.status(400).json({ error: "Filter status tidak valid" });
     const result = await pool.query(`
-      SELECT id,platform,caption,media_urls,scheduled_at,status,approved_at,created_at,updated_at
+      SELECT id,platform,caption,media_urls,scheduled_at,status,approved_at,attempt_count,provider_post_id,provider_post_url,last_error,published_at,created_at,updated_at
       FROM social_posts
       WHERE ($1::text IS NULL OR status=$1)
       ORDER BY COALESCE(scheduled_at,created_at) ASC
@@ -287,7 +314,7 @@ app.post("/api/social/posts/:id/approve", requireAppKey, async (req, res, next) 
       RETURNING id,platform,caption,media_urls,scheduled_at,status,approved_at
     `, [req.params.id]);
     if (!result.rowCount) return res.status(409).json({ error: "Posting tidak ditemukan atau bukan menunggu persetujuan" });
-    res.json({ post: result.rows[0], note: "Persetujuan dicatat. Penerbitan otomatis memerlukan konektor platform yang telah diotorisasi." });
+    res.json({ post: result.rows[0], note: "Persetujuan dicatat. Worker akan menerbitkan saat jadwal tiba dan konektor platform tersedia." });
   } catch (e) { next(e); }
 });
 
@@ -301,6 +328,106 @@ app.post("/api/social/posts/:id/cancel", requireAppKey, async (req, res, next) =
     `, [req.params.id]);
     if (!result.rowCount) return res.status(404).json({ error: "Posting tidak ditemukan atau sudah tidak dapat dibatalkan" });
     res.json({ post: result.rows[0] });
+  } catch (e) { next(e); }
+});
+
+
+// Scheduler: only owner-approved posts are eligible. A missing provider configuration
+// leaves the post queued rather than falsely reporting a successful publication.
+let socialWorkerRunning = false;
+async function processSocialQueue() {
+  if (!pool || socialWorkerRunning) return;
+  socialWorkerRunning = true;
+  let claimed = [];
+  try {
+    const candidates = await pool.query(`
+      SELECT id, platform FROM social_posts
+      WHERE status IN ('approved','scheduled')
+        AND (scheduled_at IS NULL OR scheduled_at <= NOW())
+        AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())
+        AND attempt_count < max_attempts
+      ORDER BY COALESCE(scheduled_at, created_at) ASC
+      LIMIT 20
+    `);
+    const ready = candidates.rows.filter(row => isProviderConfigured(row.platform));
+    for (const candidate of ready) {
+      const result = await pool.query(`
+        UPDATE social_posts SET status='publishing', attempt_count=attempt_count+1, updated_at=NOW()
+        WHERE id=$1 AND status IN ('approved','scheduled')
+        RETURNING *
+      `, [candidate.id]);
+      if (result.rowCount) claimed.push(result.rows[0]);
+    }
+    for (const post of claimed) {
+      try {
+        const published = await publishSocialPost(post);
+        await pool.query("BEGIN");
+        await pool.query(`
+          UPDATE social_posts SET status='published', provider_post_id=$2, provider_post_url=$3,
+            published_at=NOW(), last_error=NULL, next_attempt_at=NULL, updated_at=NOW()
+          WHERE id=$1
+        `, [post.id, published.id || null, published.url || null]);
+        await pool.query(`
+          INSERT INTO social_post_attempts(post_id,platform,outcome,provider_post_id)
+          VALUES($1,$2,'published',$3)
+        `, [post.id, post.platform, published.id || null]);
+        await pool.query("COMMIT");
+      } catch (error) {
+        try { await pool.query("ROLLBACK"); } catch {}
+        const message = String(error.message || "Provider error").slice(0, 1000);
+        const needsReview = error.code === "PROVIDER_PENDING";
+        const retryable = !needsReview && (error.status === 429 || error.status >= 500 || error.name === "TypeError");
+        const retry = retryable && post.attempt_count < post.max_attempts;
+        const outcome = needsReview ? "needs_review" : retry ? "retrying" : "failed";
+        const delayMinutes = Math.min(360, 2 ** Math.min(post.attempt_count, 8));
+        await pool.query(`
+          UPDATE social_posts SET status=$2, last_error=$3,
+            next_attempt_at=CASE WHEN $4 THEN NOW() + ($5 * INTERVAL '1 minute') ELSE NULL END,
+            updated_at=NOW()
+          WHERE id=$1
+        `, [post.id, needsReview ? "needs_review" : retry ? "scheduled" : "failed", message, retry, delayMinutes]);
+        await pool.query(`
+          INSERT INTO social_post_attempts(post_id,platform,outcome,error_message)
+          VALUES($1,$2,$3,$4)
+        `, [post.id, post.platform, outcome, message]);
+      }
+    }
+  } catch (error) {
+    console.error("Social publishing worker failed:", error.message);
+  } finally {
+    socialWorkerRunning = false;
+  }
+}
+const socialWorkerTimer = setInterval(() => { void processSocialQueue(); }, 30000);
+socialWorkerTimer.unref();
+
+app.get("/api/social/automation/status", requireAppKey, async (_req, res, next) => {
+  try {
+    const counts = await pool.query(`
+      SELECT status, COUNT(*)::int AS count FROM social_posts GROUP BY status
+    `);
+    res.json({
+      scheduler: "running",
+      intervalSeconds: 30,
+      platforms: {
+        facebook: isProviderConfigured("facebook"),
+        instagram: isProviderConfigured("instagram"),
+        tiktok: isProviderConfigured("tiktok"),
+        youtube: isProviderConfigured("youtube")
+      },
+      posts: Object.fromEntries(counts.rows.map(row => [row.status, row.count]))
+    });
+  } catch (e) { next(e); }
+});
+
+app.get("/api/social/posts/:id/attempts", requireAppKey, async (req, res, next) => {
+  try {
+    if (!/^\\d+$/.test(req.params.id)) return res.status(400).json({ error: "ID posting tidak valid" });
+    const result = await pool.query(`
+      SELECT platform,outcome,provider_post_id,error_message,attempted_at
+      FROM social_post_attempts WHERE post_id=$1 ORDER BY attempted_at DESC LIMIT 20
+    `, [req.params.id]);
+    res.json({ attempts: result.rows });
   } catch (e) { next(e); }
 });
 
