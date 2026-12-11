@@ -1,0 +1,33 @@
+name: Python Backend CI
+
+on:
+  pull_request:
+    paths:
+      - "backend/python/**"
+      - ".github/workflows/python-backend.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/python/**"
+      - ".github/workflows/python-backend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/python/requirements.txt
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q app tests
+      - run: pytest -q
