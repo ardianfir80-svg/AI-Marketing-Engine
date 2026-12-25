@@ -56,18 +56,18 @@ export function evaluateAdPolicy(input) {
     };
   }
 
-  if (orders < 5) {
+  if (orders < 5 || actualRoas <= 0 || targetRoas <= 0 || breakEvenRoas <= 0) {
     return {
       ...base,
       action: "HOLD",
       budgetChangePercent: 0,
       proposedDailyBudget: Math.min(currentDailyBudget, remainingToday),
-      reason: "Data belum cukup; butuh minimal 5 pesanan terukur sebelum perubahan otomatis."
+      reason: "Data belum cukup atau target/titik impas ROAS belum valid; butuh minimal 5 pesanan dan metrik lengkap."
     };
   }
 
   if (profitAfterAds < 0 || (breakEvenRoas > 0 && actualRoas < breakEvenRoas)) {
-    const reduced = Math.floor(Math.min(currentDailyBudget, remainingToday) * 0.8);
+    const reduced = Math.min(spendLimit, Math.max(Math.min(spendToday, spendLimit), Math.floor(currentDailyBudget * 0.8)));
     return {
       ...base,
       action: "REDUCE",
@@ -80,7 +80,8 @@ export function evaluateAdPolicy(input) {
   const boostThreshold = Math.max(targetRoas, breakEvenRoas * 1.15);
   if (orders >= 10 && profitAfterAds > 0 && actualRoas >= boostThreshold && currentDailyBudget > 0) {
     const requestedIncrease = Math.ceil(currentDailyBudget * 0.10);
-    const increase = Math.min(requestedIncrease, remainingToday);
+    const roomUnderCap = Math.max(0, spendLimit - currentDailyBudget);
+    const increase = Math.min(requestedIncrease, roomUnderCap, remainingToday);
     return {
       ...base,
       action: increase > 0 ? "BOOST" : "HOLD",
