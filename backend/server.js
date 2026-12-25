@@ -68,6 +68,16 @@ async function initDb() {
       expires_at TIMESTAMPTZ NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS shopee_product_costs (
+      shop_id BIGINT NOT NULL REFERENCES shopee_shops(shop_id) ON DELETE CASCADE,
+      item_id BIGINT NOT NULL,
+      model_id BIGINT NOT NULL DEFAULT 0,
+      sku TEXT NOT NULL DEFAULT '',
+      unit_cost NUMERIC(14,2) NOT NULL CHECK (unit_cost >= 0),
+      currency CHAR(3) NOT NULL DEFAULT 'IDR',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY(shop_id, item_id, model_id)
+    );
   `);
   await pool.query("DELETE FROM shopee_oauth_states WHERE created_at < NOW() - INTERVAL '30 minutes'");
 }
@@ -201,6 +211,48 @@ app.get("/api/shopee/products", requireAppKey, async (req, res, next) => {
       extraParams: { offset: String(offset), page_size: String(pageSize), item_status: "NORMAL" }
     });
     res.json(data);
+  } catch (e) { next(e); }
+});
+
+// Product cost (HPP) is maintained separately for every Shopee shop and item/model.
+app.get("/api/shopee/product-costs", requireAppKey, async (req, res, next) => {
+  try {
+    const shopId = String(req.query.shop_id || "");
+    if (!/^\\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    await getShopToken(shopId);
+    const result = await pool.query(
+      "SELECT item_id, model_id, sku, unit_cost, currency, updated_at FROM shopee_product_costs WHERE shop_id=$1 ORDER BY item_id, model_id",
+      [shopId]
+    );
+    res.json({ shopId, productCosts: result.rows });
+  } catch (e) { next(e); }
+});
+
+app.put("/api/shopee/product-costs", requireAppKey, async (req, res, next) => {
+  try {
+    const shopId = String(req.body.shop_id || "");
+    const itemId = String(req.body.item_id || "");
+    const modelId = String(req.body.model_id ?? "0");
+    const sku = String(req.body.sku ?? "").trim().slice(0, 100);
+    const currency = String(req.body.currency || "IDR").toUpperCase();
+    const unitCost = Number(req.body.unit_cost);
+    if (!/^\\d+$/.test(shopId) || !/^\\d+$/.test(itemId) || !/^\\d+$/.test(modelId)) {
+      return res.status(400).json({ error: "shop_id, item_id, dan model_id harus berupa angka" });
+    }
+    if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 999999999999) {
+      return res.status(400).json({ error: "unit_cost harus angka non-negatif yang valid" });
+    }
+    if (!/^[A-Z]{3}$/.test(currency)) return res.status(400).json({ error: "currency harus kode mata uang 3 huruf" });
+    await getShopToken(shopId);
+    const result = await pool.query(
+      `INSERT INTO shopee_product_costs(shop_id,item_id,model_id,sku,unit_cost,currency)
+       VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT(shop_id,item_id,model_id) DO UPDATE SET
+         sku=EXCLUDED.sku, unit_cost=EXCLUDED.unit_cost, currency=EXCLUDED.currency, updated_at=NOW()
+       RETURNING item_id,model_id,sku,unit_cost,currency,updated_at`,
+      [shopId, itemId, modelId, sku, unitCost, currency]
+    );
+    res.status(200).json({ shopId, productCost: result.rows[0] });
   } catch (e) { next(e); }
 });
 
