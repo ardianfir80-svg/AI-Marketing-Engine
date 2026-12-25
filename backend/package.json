@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },
-  "scripts": { "start": "node server.js", "check": "node --check server.js" },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check ad-control-policy.js",
+    "test": "node --test ad-control-policy.test.js"
+  },
   "dependencies": {
     "express": "^4.21.2",
     "helmet": "^8.0.0",
