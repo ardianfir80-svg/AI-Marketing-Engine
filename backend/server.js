@@ -218,7 +218,7 @@ app.get("/api/shopee/products", requireAppKey, async (req, res, next) => {
 app.get("/api/shopee/product-costs", requireAppKey, async (req, res, next) => {
   try {
     const shopId = String(req.query.shop_id || "");
-    if (!/^\\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    if (!/^\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
     await getShopToken(shopId);
     const result = await pool.query(
       "SELECT item_id, model_id, sku, unit_cost, currency, updated_at FROM shopee_product_costs WHERE shop_id=$1 ORDER BY item_id, model_id",
@@ -236,7 +236,7 @@ app.put("/api/shopee/product-costs", requireAppKey, async (req, res, next) => {
     const sku = String(req.body.sku ?? "").trim().slice(0, 100);
     const currency = String(req.body.currency || "IDR").toUpperCase();
     const unitCost = Number(req.body.unit_cost);
-    if (!/^\\d+$/.test(shopId) || !/^\\d+$/.test(itemId) || !/^\\d+$/.test(modelId)) {
+    if (!/^\d+$/.test(shopId) || !/^\d+$/.test(itemId) || !/^\d+$/.test(modelId)) {
       return res.status(400).json({ error: "shop_id, item_id, dan model_id harus berupa angka" });
     }
     if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 999999999999) {
