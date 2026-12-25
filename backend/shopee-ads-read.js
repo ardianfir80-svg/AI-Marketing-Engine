@@ -1,3 +1,5 @@
+import { evaluateAdPolicy } from "./ad-control-policy.js";
+
 const parseDate = (value, field) => {
   if (typeof value !== "string" || !/^\d{2}-\d{2}-\d{4}$/.test(value)) {
     throw new TypeError(`${field} must use DD-MM-YYYY format`);
@@ -62,4 +64,27 @@ export function aggregateCpcDailyPerformance(payload) {
     currency: "IDR",
     source: "SHOPEE_CPC_DAILY"
   };
+}
+
+/**
+ * Build a safe decision proposal for one shop only.
+ * grossProfitBeforeAds must come from that same shop's order/HPP/fee data.
+ */
+export function evaluateShopeeCpcPolicy({ performance, balance, dailyCap, reservePercent, currentDailyBudget, targetRoas, breakEvenRoas, grossProfitBeforeAds }) {
+  const grossProfit = nonNegative(grossProfitBeforeAds, "grossProfitBeforeAds");
+  const summary = performance?.actualRoas !== undefined
+    ? performance
+    : aggregateCpcDailyPerformance(performance);
+  return evaluateAdPolicy({
+    balance,
+    dailyCap,
+    reservePercent,
+    spendToday: summary.expense,
+    currentDailyBudget,
+    orders: summary.orders,
+    profitAfterAds: grossProfit - summary.expense,
+    actualRoas: summary.actualRoas,
+    targetRoas,
+    breakEvenRoas
+  });
 }
