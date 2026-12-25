@@ -67,6 +67,18 @@ test("blocks live execution unless every authorization and safety gate passes", 
   assert.deepEqual(allowed.blockers, []);
 });
 
+test("holds when break-even ROAS is missing", () => {
+  const result = evaluateAdPolicy({ ...healthy, breakEvenRoas: 0 });
+  assert.equal(result.action, "HOLD");
+});
+
+test("caps a boost at the authorized daily limit", () => {
+  const result = evaluateAdPolicy({ ...healthy, currentDailyBudget: 280000 });
+  assert.equal(result.action, "BOOST");
+  assert.equal(result.proposedDailyBudget, 285000);
+  assert.ok(result.proposedDailyBudget <= result.spendLimit);
+});
+
 test("rejects invalid financial inputs", () => {
   assert.throws(() => evaluateAdPolicy({ ...healthy, balance: -1 }), /balance/);
   assert.throws(() => evaluateAdPolicy({ ...healthy, profitAfterAds: Number.NaN }), /profitAfterAds/);
