@@ -207,7 +207,7 @@ app.get("/api/shopee/products", requireAppKey, async (req, res, next) => {
 app.get("/api/shopee/ads/balance", requireAppKey, async (req, res, next) => {
   try {
     const shopId = String(req.query.shop_id || "");
-    if (!/^\\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    if (!/^\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
     const accessToken = await getShopToken(shopId);
     const path = "/api/v2/ads/get_total_balance";
     const timestamp = Math.floor(Date.now() / 1000);
@@ -219,7 +219,7 @@ app.get("/api/shopee/ads/balance", requireAppKey, async (req, res, next) => {
 app.get("/api/shopee/ads/daily-performance", requireAppKey, async (req, res, next) => {
   try {
     const shopId = String(req.query.shop_id || "");
-    if (!/^\\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    if (!/^\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
     const { start_date, end_date } = validateAdsDateRange(req.query.start_date, req.query.end_date);
     const accessToken = await getShopToken(shopId);
     const path = "/api/v2/ads/get_all_cpc_ads_daily_performance";
