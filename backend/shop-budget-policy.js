@@ -19,7 +19,7 @@ export function evaluateShopBudget(input) {
   }
 
   const shopId = String(input.shopId ?? "");
-  if (!/^\\d+$/.test(shopId)) {
+  if (!/^\d+$/.test(shopId)) {
     throw new TypeError("shopId must be a numeric Shopee shop ID");
   }
 
