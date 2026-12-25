@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aggregateCpcDailyPerformance, validateAdsDateRange } from "./shopee-ads-read.js";
+import { aggregateCpcDailyPerformance, evaluateShopeeCpcPolicy, validateAdsDateRange } from "./shopee-ads-read.js";
 
 const fixedNow = new Date("2026-12-25T12:00:00Z");
 
@@ -45,4 +45,31 @@ test("fails closed on malformed Shopee Ads response or negative metrics", () => 
   assert.throws(() => aggregateCpcDailyPerformance({ error: "error_auth" }), /Shopee Ads error/);
   assert.throws(() => aggregateCpcDailyPerformance({ response: "invalid" }), /must be an array/);
   assert.throws(() => aggregateCpcDailyPerformance({ response: [{ expense: -1 }] }), /non-negative/);
+});
+
+test("creates an AI proposal using CPC metrics and same-shop profit inputs", () => {
+  const result = evaluateShopeeCpcPolicy({
+    performance: { expense: 10000, orders: 12, actualRoas: 20 },
+    balance: 300000,
+    dailyCap: 300000,
+    reservePercent: 5,
+    currentDailyBudget: 100000,
+    targetRoas: 17,
+    breakEvenRoas: 10,
+    grossProfitBeforeAds: 90000
+  });
+  assert.equal(result.action, "BOOST");
+  assert.equal(result.executionAllowed, false);
+  assert.equal(result.proposedDailyBudget, 110000);
+});
+
+test("does not create a decision if same-shop margin input is missing", () => {
+  assert.throws(() => evaluateShopeeCpcPolicy({
+    performance: { expense: 10000, orders: 12, actualRoas: 20 },
+    balance: 300000,
+    dailyCap: 300000,
+    currentDailyBudget: 100000,
+    targetRoas: 17,
+    breakEvenRoas: 10
+  }), /grossProfitBeforeAds/);
 });
