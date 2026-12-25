@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check ad-control-policy.js && node --check store-ad-control.js && node --check shop-budget-policy.js",
+    "check": "node --check server.js && node --check ad-control-policy.js && node --check store-ad-control.js && node --check shop-budget-policy.js && node --check shopee-ads-read.js",
     "test": "node --test"
   },
   "dependencies": {
