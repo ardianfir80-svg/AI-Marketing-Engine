@@ -4,11 +4,11 @@ import { buildStorePerformanceReport } from "./store-performance-report.js";
 
 const budget = {
   shopId: "101",
-  authorizedDailyCap: 300000,
-  availableBalance: 500000,
+  dailyCap: 300000,
+  balance: 500000,
   reservePercent: 10,
   spendToday: 50000,
-  requestedDailyBudget: 250000
+  currentDailyBudget: 250000
 };
 
 test("combines sales, HPP, marketplace costs and ads for each shop", () => {
@@ -50,7 +50,7 @@ test("keeps reports and budgets separate for multiple shops", () => {
       salesLines: [{ quantity: 1, unitPrice: 50000, unitCost: 42000 }],
       ads: { spend: 2000 },
       orders: 2,
-      budget: { ...budget, shopId: "202", authorizedDailyCap: 50000, availableBalance: 30000 }
+      budget: { ...budget, shopId: "202", dailyCap: 50000, balance: 30000 }
     }
   ]);
 
