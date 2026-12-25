@@ -2,7 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import pg from "pg";
 import crypto from "node:crypto";
-import { validateAdsDateRange } from "./shopee-ads-read.js";
+import { aggregateCpcDailyPerformance, validateAdsDateRange } from "./shopee-ads-read.js";
 
 const { Pool } = pg;
 const app = express();
@@ -227,7 +227,8 @@ app.get("/api/shopee/ads/daily-performance", requireAppKey, async (req, res, nex
     const data = await shopeeRequest(path, {
       timestamp, accessToken, shopId, extraParams: { start_date, end_date }
     });
-    res.json({ shopId, ...data });
+    const summary = aggregateCpcDailyPerformance(data);
+    res.json({ shopId, start_date, end_date, summary, daily: data.response });
   } catch (e) { next(e); }
 });
 
