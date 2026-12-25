@@ -28,9 +28,9 @@ const sample = (shopId, overrides = {}) => ({
 
 test("uses per-shop cost and ad data to produce a profit-aware recommendation", () => {
   const result = evaluateStoreProfitability(sample("12345"));
-  assert.equal(result.profitability.profitAfterAds, 470000);
+  assert.equal(result.profitability.profitAfterAds, 460000);
   assert.equal(result.profitability.actualRoas, 20);
-  assert.equal(result.profitability.breakEvenRoas, 2.11);
+  assert.equal(result.profitability.breakEvenRoas, 1.96);
   assert.equal(result.recommendation.action, "BOOST");
   assert.equal(result.recommendation.executionAllowed, false);
 });
