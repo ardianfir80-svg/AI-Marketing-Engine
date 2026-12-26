@@ -1,18 +1,17 @@
 services:
   - type: web
     name: ai-marketing-engine-api
-    runtime: docker
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: .
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
     plan: free
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: ai-marketing-engine-db
-          property: connectionString
+        sync: false
       - key: TOKEN_ENCRYPTION_KEY
         generateValue: true
       - key: APP_API_KEY
@@ -25,8 +24,3 @@ services:
         sync: false
       - key: APP_BASE_URL
         sync: false
-databases:
-  - name: ai-marketing-engine-db
-    plan: free
-    databaseName: aimarketing
-    user: aimarketing
