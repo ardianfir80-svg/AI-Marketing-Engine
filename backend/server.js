@@ -456,6 +456,7 @@ app.get("/api/shopee/store-profitability", requireAppKey, async (req, res, next)
     }
     const startDate = new Date(startTime * 1000).toISOString().slice(0, 10).split("-").reverse().join("-");
     const endDate = new Date(endTime * 1000).toISOString().slice(0, 10).split("-").reverse().join("-");
+    if (startDate === endDate) return res.status(400).json({ error: "Laporan CPC harian memerlukan minimal dua tanggal; endpoint hourly belum tersedia" });
     validateAdsDateRange(startDate, endDate);
 
     const accessToken = await getShopToken(shopId);
