@@ -63,3 +63,10 @@ test("rejects malformed details and negative or invalid item values", () => {
     item_list: [{ item_id: 1, model_id: 0, quantity_purchased: -1, item_price: 100 }]
   }], []), /invalid quantity/);
 });
+
+test("rejects mixed currencies in a single store report", () => {
+  assert.throws(() => summarizeShopeeOrders([
+    { order_status: "COMPLETED", currency: "IDR", item_list: [] },
+    { order_status: "COMPLETED", currency: "USD", item_list: [] }
+  ], []), /Mixed order currencies/);
+});
