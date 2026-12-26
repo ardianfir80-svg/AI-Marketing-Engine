@@ -412,6 +412,70 @@ app.put("/api/shopee/product-costs", requireAppKey, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Read-only campaign-level reporting so inefficient ads can be isolated per product.
+app.get("/api/shopee/ads/campaign-performance", requireAppKey, async (req, res, next) => {
+  try {
+    const shopId = String(req.query.shop_id || "");
+    if (!/^\\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    const { start_date, end_date } = validateAdsDateRange(req.query.start_date, req.query.end_date);
+    const accessToken = await getShopToken(shopId);
+
+    const campaignIds = [];
+    const seen = new Set();
+    let offset = 0;
+    let hasNextPage = true;
+    let pages = 0;
+    while (hasNextPage && pages < 20) {
+      const page = await shopeeRequest("/api/v2/ads/get_product_level_campaign_id_list", {
+        timestamp: Math.floor(Date.now() / 1000), accessToken, shopId,
+        extraParams: { ad_type: "all", offset: String(offset), limit: "100" }
+      });
+      const response = page.response || {};
+      for (const campaign of (response.campaign_list || [])) {
+        const id = String(campaign.campaign_id || "");
+        if (/^\\d+$/.test(id) && !seen.has(id)) {
+          seen.add(id);
+          campaignIds.push(id);
+        }
+      }
+      hasNextPage = response.has_next_page === true;
+      offset += 100;
+      pages += 1;
+    }
+    if (hasNextPage) {
+      return res.status(413).json({ error: "Jumlah kampanye melebihi batas aman 2.000; hubungi dukungan untuk proses bertahap" });
+    }
+
+    const responseGroups = [];
+    for (let i = 0; i < campaignIds.length; i += 100) {
+      const performance = await shopeeRequest("/api/v2/ads/get_product_campaign_daily_performance", {
+        timestamp: Math.floor(Date.now() / 1000), accessToken, shopId,
+        extraParams: {
+          start_date,
+          end_date,
+          campaign_id_list: campaignIds.slice(i, i + 100).join(",")
+        }
+      });
+      if (!Array.isArray(performance.response)) {
+        throw new Error("Shopee mengembalikan format performa kampanye yang tidak dikenali");
+      }
+      responseGroups.push(...performance.response);
+    }
+
+    const { aggregateProductCampaignPerformance } = await import("./shopee-campaign-performance.js");
+    const campaigns = aggregateProductCampaignPerformance({ response: responseGroups });
+    res.json({
+      shopId,
+      period: { start_date, end_date },
+      campaignCount: campaigns.length,
+      campaignIdsFetched: campaignIds.length,
+      campaigns,
+      source: "SHOPEE_PRODUCT_CAMPAIGN_DAILY",
+      executionAllowed: false
+    });
+  } catch (e) { next(e); }
+});
+
 app.get("/api/shopee/ads/balance", requireAppKey, async (req, res, next) => {
   try {
     const shopId = String(req.query.shop_id || "");
