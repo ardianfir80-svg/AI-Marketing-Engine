@@ -16,13 +16,14 @@ test("calculates net store profit while preserving attributed ROAS separately", 
     shopId: "123",
     sales: { revenue: 1000000, cogsKnown: 370000, units: 10, missingHppLines: 0, hppCoverageComplete: true },
     ads: { spend: 50000, attributedGmv: 300000, actualRoas: 6, orders: 12 },
-    fees: { marketplaceFeePercent: 10, otherCosts: 10000 },
+    fees: { marketplaceFeePercent: 10, otherCosts: 10000, settlementVerified: true },
     budget
   });
   assert.equal(report.profitability.profitAfterAds, 470000);
   assert.equal(report.ads.actualRoas, 6);
   assert.equal(report.ads.blendedStoreRoas, 20);
   assert.equal(report.recommendation.executionAllowed, false);
+  assert.equal(report.feeDataStatus, "SETTLEMENT_VERIFIED");
 });
 
 test("forces HOLD when any completed sales line has missing HPP", () => {
@@ -59,4 +60,19 @@ test("rejects malformed or negative financial input", () => {
     ads: {},
     budget
   }), /sales.revenue/);
+});
+
+
+test("holds budget recommendations while marketplace fees are only estimates", () => {
+  const report = buildStoreNetProfitability({
+    shopId: "123",
+    sales: { revenue: 1000000, cogsKnown: 370000, units: 10, missingHppLines: 0, hppCoverageComplete: true },
+    ads: { spend: 50000, attributedGmv: 300000, actualRoas: 6, orders: 12 },
+    fees: { marketplaceFeePercent: 10, otherCosts: 10000, settlementVerified: false },
+    budget
+  });
+  assert.equal(report.feeDataStatus, "ESTIMATED_NOT_SETTLED");
+  assert.equal(report.recommendation.action, "HOLD");
+  assert.ok(report.recommendation.executionBlockers.includes("MARKETPLACE_FEES_NOT_SETTLED"));
+  assert.equal(report.recommendation.executionAllowed, false);
 });
