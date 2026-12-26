@@ -87,7 +87,7 @@ export function aggregateProductCampaignPerformance(payload) {
       clicks: round(item.clicks),
       directRoas: item.expense > 0 ? round(item.directGmv / item.expense) : null,
       attributedRoas: item.expense > 0 ? round(attributedGmv / item.expense) : null,
-      ctr: item.impressions > 0 ? round(item.clicks / item.impressions) : 0
+      ctr: item.impressions > 0 ? round((item.clicks / item.impressions) * 100) : 0
     };
   }).sort((a, b) => b.expense - a.expense);
 }
