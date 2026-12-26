@@ -26,6 +26,7 @@ test("aggregates campaign metrics while keeping direct and broad ROAS separate",
   assert.equal(result[0].attributedRoas, 3.67);
   assert.equal(result[0].attributedOrders, 5);
   assert.equal(result[0].daysReported, 2);
+  assert.equal(result[0].ctr, 4.67);
 });
 
 test("combines repeated campaign IDs across response groups", () => {
