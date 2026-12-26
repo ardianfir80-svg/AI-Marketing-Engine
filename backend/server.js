@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { aggregateCpcDailyPerformance, validateAdsDateRange } from "./shopee-ads-read.js";
 import { summarizeShopeeOrders } from "./shopee-order-sales.js";
 import { buildStoreNetProfitability } from "./store-net-profitability.js";
+import { aggregateProductCampaignPerformance } from "./shopee-campaign-performance.js";
 
 const { Pool } = pg;
 const app = express();
@@ -462,7 +463,6 @@ app.get("/api/shopee/ads/campaign-performance", requireAppKey, async (req, res, 
       responseGroups.push(...performance.response);
     }
 
-    const { aggregateProductCampaignPerformance } = await import("./shopee-campaign-performance.js");
     const campaigns = aggregateProductCampaignPerformance({ response: responseGroups });
     res.json({
       shopId,
