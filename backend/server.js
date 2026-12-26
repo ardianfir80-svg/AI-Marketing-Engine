@@ -4,6 +4,7 @@ import pg from "pg";
 import crypto from "node:crypto";
 import { aggregateCpcDailyPerformance, validateAdsDateRange } from "./shopee-ads-read.js";
 import { summarizeShopeeOrders } from "./shopee-order-sales.js";
+import { buildStoreNetProfitability } from "./store-net-profitability.js";
 
 const { Pool } = pg;
 const app = express();
@@ -78,6 +79,21 @@ async function initDb() {
       currency CHAR(3) NOT NULL DEFAULT 'IDR',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY(shop_id, item_id, model_id)
+    );
+    CREATE TABLE IF NOT EXISTS shopee_store_settings (
+      shop_id BIGINT PRIMARY KEY REFERENCES shopee_shops(shop_id) ON DELETE CASCADE,
+      currency CHAR(3) NOT NULL DEFAULT 'IDR',
+      daily_cap NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (daily_cap >= 0),
+      reserve_percent NUMERIC(5,2) NOT NULL DEFAULT 20 CHECK (reserve_percent >= 0 AND reserve_percent <= 100),
+      target_roas NUMERIC(10,2) NOT NULL DEFAULT 5 CHECK (target_roas >= 0),
+      current_daily_budget NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (current_daily_budget >= 0),
+      marketplace_fee_percent NUMERIC(5,2) NOT NULL DEFAULT 0 CHECK (marketplace_fee_percent >= 0 AND marketplace_fee_percent <= 100),
+      marketplace_fixed_fees NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (marketplace_fixed_fees >= 0),
+      shipping_subsidy NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (shipping_subsidy >= 0),
+      other_costs NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (other_costs >= 0),
+      auto_mode_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      owner_auto_approval BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
   await pool.query("DELETE FROM shopee_oauth_states WHERE created_at < NOW() - INTERVAL '30 minutes'");
@@ -217,6 +233,66 @@ app.get("/api/shopee/products", requireAppKey, async (req, res, next) => {
 
 // Read order details and match item/model IDs to this shop's saved HPP.
 // Shopee's order-list query supports a maximum 15-day time window and cursor pagination.
+// Per-shop limits and cost assumptions. Automatic mode and owner approval default OFF.
+app.get("/api/shopee/store-settings", requireAppKey, async (req, res, next) => {
+  try {
+    const shopId = String(req.query.shop_id || "");
+    if (!/^\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    await getShopToken(shopId);
+    const result = await pool.query("SELECT * FROM shopee_store_settings WHERE shop_id=$1", [shopId]);
+    res.json({ shopId, settings: result.rows[0] || null });
+  } catch (e) { next(e); }
+});
+
+app.put("/api/shopee/store-settings", requireAppKey, async (req, res, next) => {
+  try {
+    const shopId = String(req.body.shop_id || "");
+    if (!/^\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    await getShopToken(shopId);
+    const currency = String(req.body.currency || "IDR").toUpperCase();
+    const values = {
+      dailyCap: Number(req.body.daily_cap),
+      reservePercent: Number(req.body.reserve_percent ?? 20),
+      targetRoas: Number(req.body.target_roas ?? 5),
+      currentDailyBudget: Number(req.body.current_daily_budget ?? 0),
+      marketplaceFeePercent: Number(req.body.marketplace_fee_percent ?? 0),
+      marketplaceFixedFees: Number(req.body.marketplace_fixed_fees ?? 0),
+      shippingSubsidy: Number(req.body.shipping_subsidy ?? 0),
+      otherCosts: Number(req.body.other_costs ?? 0)
+    };
+    if (!/^[A-Z]{3}$/.test(currency)) return res.status(400).json({ error: "currency harus kode 3 huruf" });
+    for (const [key, value] of Object.entries(values)) {
+      if (!Number.isFinite(value) || value < 0) return res.status(400).json({ error: key + " harus angka non-negatif" });
+    }
+    if (values.reservePercent > 100 || values.marketplaceFeePercent > 100) {
+      return res.status(400).json({ error: "Persentase tidak boleh melebihi 100" });
+    }
+    const autoModeEnabled = req.body.auto_mode_enabled === true;
+    const ownerAutoApproval = req.body.owner_auto_approval === true;
+    const result = await pool.query(
+      \`INSERT INTO shopee_store_settings(
+        shop_id,currency,daily_cap,reserve_percent,target_roas,current_daily_budget,
+        marketplace_fee_percent,marketplace_fixed_fees,shipping_subsidy,other_costs,
+        auto_mode_enabled,owner_auto_approval
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      ON CONFLICT(shop_id) DO UPDATE SET
+        currency=EXCLUDED.currency,daily_cap=EXCLUDED.daily_cap,
+        reserve_percent=EXCLUDED.reserve_percent,target_roas=EXCLUDED.target_roas,
+        current_daily_budget=EXCLUDED.current_daily_budget,
+        marketplace_fee_percent=EXCLUDED.marketplace_fee_percent,
+        marketplace_fixed_fees=EXCLUDED.marketplace_fixed_fees,
+        shipping_subsidy=EXCLUDED.shipping_subsidy,other_costs=EXCLUDED.other_costs,
+        auto_mode_enabled=EXCLUDED.auto_mode_enabled,
+        owner_auto_approval=EXCLUDED.owner_auto_approval,updated_at=NOW()
+      RETURNING *\`,
+      [shopId,currency,values.dailyCap,values.reservePercent,values.targetRoas,
+       values.currentDailyBudget,values.marketplaceFeePercent,values.marketplaceFixedFees,
+       values.shippingSubsidy,values.otherCosts,autoModeEnabled,ownerAutoApproval]
+    );
+    res.json({ shopId, settings: result.rows[0] });
+  } catch (e) { next(e); }
+});
+
 app.get("/api/shopee/orders/profitability", requireAppKey, async (req, res, next) => {
   try {
     const shopId = String(req.query.shop_id || "");
