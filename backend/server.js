@@ -447,7 +447,7 @@ app.get("/api/shopee/store-profitability", requireAppKey, async (req, res, next)
     const shopId = String(req.query.shop_id || "");
     const startTime = Number(req.query.time_from);
     const endTime = Number(req.query.time_to);
-    if (!/^\\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    if (!/^\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
     if (!Number.isSafeInteger(startTime) || !Number.isSafeInteger(endTime) || startTime <= 0 || endTime <= startTime) {
       return res.status(400).json({ error: "time_from dan time_to harus Unix timestamp valid" });
     }
