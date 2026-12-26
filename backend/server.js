@@ -4,7 +4,6 @@ import pg from "pg";
 import crypto from "node:crypto";
 import { aggregateCpcDailyPerformance, validateAdsDateRange } from "./shopee-ads-read.js";
 import { summarizeShopeeOrders } from "./shopee-order-sales.js";
-import { buildStoreNetProfitability } from "./store-net-profitability.js";
 
 const { Pool } = pg;
 const app = express();
