@@ -34,7 +34,7 @@ export function aggregateProductCampaignPerformance(payload) {
         throw new TypeError("each campaign must be an object");
       }
       const campaignId = String(campaign.campaign_id ?? "");
-      if (!/^\\d+$/.test(campaignId)) throw new TypeError("campaign_id must contain digits only");
+      if (!/^\d+$/.test(campaignId)) throw new TypeError("campaign_id must contain digits only");
       if (!Array.isArray(campaign.metrics_list)) {
         throw new TypeError("campaign metrics_list must be an array");
       }
