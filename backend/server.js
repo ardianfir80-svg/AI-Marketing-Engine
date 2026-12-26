@@ -4,6 +4,7 @@ import pg from "pg";
 import crypto from "node:crypto";
 import { aggregateCpcDailyPerformance, validateAdsDateRange } from "./shopee-ads-read.js";
 import { summarizeShopeeOrders } from "./shopee-order-sales.js";
+import { buildStoreNetProfitability } from "./store-net-profitability.js";
 
 const { Pool } = pg;
 const app = express();
@@ -436,6 +437,108 @@ app.get("/api/shopee/ads/daily-performance", requireAppKey, async (req, res, nex
     });
     const summary = aggregateCpcDailyPerformance(data);
     res.json({ shopId, start_date, end_date, summary, daily: data.response });
+  } catch (e) { next(e); }
+});
+
+// Unified read-only report: same shop and matching date window for orders and CPC ads.
+// Marketplace fees remain estimates until a verified settlement feed is integrated.
+app.get("/api/shopee/store-profitability", requireAppKey, async (req, res, next) => {
+  try {
+    const shopId = String(req.query.shop_id || "");
+    const startTime = Number(req.query.time_from);
+    const endTime = Number(req.query.time_to);
+    if (!/^\\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    if (!Number.isSafeInteger(startTime) || !Number.isSafeInteger(endTime) || startTime <= 0 || endTime <= startTime) {
+      return res.status(400).json({ error: "time_from dan time_to harus Unix timestamp valid" });
+    }
+    if (endTime - startTime > 15 * 24 * 60 * 60) {
+      return res.status(400).json({ error: "Rentang pesanan maksimum 15 hari; persempit periode" });
+    }
+    const startDate = new Date(startTime * 1000).toISOString().slice(0, 10).split("-").reverse().join("-");
+    const endDate = new Date(endTime * 1000).toISOString().slice(0, 10).split("-").reverse().join("-");
+    validateAdsDateRange(startDate, endDate);
+
+    const accessToken = await getShopToken(shopId);
+    const orderIds = [];
+    let cursor = "";
+    let more = true;
+    let pages = 0;
+    while (more && pages < 20) {
+      const timestamp = Math.floor(Date.now() / 1000);
+      const page = await shopeeRequest("/api/v2/order/get_order_list", {
+        timestamp, accessToken, shopId,
+        extraParams: {
+          time_range_field: "create_time", time_from: String(startTime), time_to: String(endTime),
+          page_size: "100", cursor, response_optional_fields: "order_status"
+        }
+      });
+      const response = page.response || {};
+      for (const order of (response.order_list || [])) if (order.order_sn) orderIds.push(String(order.order_sn));
+      more = response.more === true;
+      cursor = String(response.next_cursor || "");
+      pages += 1;
+      if (more && !cursor) throw new Error("Shopee menandai halaman berikutnya tetapi cursor kosong");
+    }
+    if (more) return res.status(413).json({ error: "Pesanan melebihi batas 2.000; persempit periode" });
+
+    const details = [];
+    for (let i = 0; i < orderIds.length; i += 50) {
+      const timestamp = Math.floor(Date.now() / 1000);
+      const detail = await shopeeRequest("/api/v2/order/get_order_detail", {
+        timestamp, accessToken, shopId,
+        extraParams: {
+          order_sn_list: orderIds.slice(i, i + 50).join(","),
+          response_optional_fields: "item_list,total_amount,order_status,create_time,update_time,currency"
+        }
+      });
+      details.push(...(detail.response?.order_list || []));
+    }
+
+    const [costResult, settingsResult, adsResponse] = await Promise.all([
+      pool.query("SELECT item_id::text, model_id::text, unit_cost::text, currency FROM shopee_product_costs WHERE shop_id=$1", [shopId]),
+      pool.query("SELECT * FROM shopee_store_settings WHERE shop_id=$1", [shopId]),
+      shopeeRequest("/api/v2/ads/get_all_cpc_ads_daily_performance", {
+        timestamp: Math.floor(Date.now() / 1000), accessToken, shopId,
+        extraParams: { start_date: startDate, end_date: endDate }
+      })
+    ]);
+    const sales = summarizeShopeeOrders(details, costResult.rows);
+    const ads = aggregateCpcDailyPerformance(adsResponse);
+    const settings = settingsResult.rows[0] || {};
+    const currency = sales.orders[0]?.currency || settings.currency || "IDR";
+    const report = buildStoreNetProfitability({
+      shopId, currency,
+      sales: sales.completed,
+      ads: { spend: ads.expense, attributedGmv: ads.gmv, actualRoas: ads.actualRoas, orders: ads.orders },
+      fees: {
+        marketplaceFeePercent: Number(settings.marketplace_fee_percent || 0),
+        marketplaceFixedFees: Number(settings.marketplace_fixed_fees || 0),
+        shippingSubsidy: Number(settings.shipping_subsidy || 0),
+        otherCosts: Number(settings.other_costs || 0),
+        settlementVerified: false
+      },
+      budget: {
+        balance: 0,
+        dailyCap: Number(settings.daily_cap || 0),
+        reservePercent: Number(settings.reserve_percent ?? 20),
+        currentDailyBudget: Number(settings.current_daily_budget || 0),
+        spendToday: ads.expense,
+        targetRoas: Number(settings.target_roas || 0)
+      }
+    });
+    res.json({
+      period: { timeFrom: startTime, timeTo: endTime, adsStartDate: startDate, adsEndDate: endDate },
+      shopId,
+      report,
+      dataCoverage: {
+        orders: "SHOPEE_ORDER_API",
+        hpp: report.hppCoverageComplete ? "COMPLETE_FOR_COMPLETED_LINES" : "MISSING_HPP_LINES",
+        ads: "SHOPEE_CPC_DAILY",
+        marketplaceFees: "ESTIMATED_NOT_SETTLED",
+        adsBalance: "NOT_INCLUDED_IN_THIS_REPORT"
+      },
+      orderStatusCounts: sales.statusCounts
+    });
   } catch (e) { next(e); }
 });
 
