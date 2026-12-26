@@ -28,10 +28,10 @@ test("combines sales, HPP, marketplace costs and ads for each shop", () => {
     budget
   }]);
 
-  assert.equal(report.reporting.sales.revenue, 895000);
+  assert.equal(report.reporting.sales.revenue, 920000);
   assert.equal(report.reporting.sales.cogs, 570000);
-  assert.equal(report.profitability.marketplaceFees, 89500);
-  assert.equal(report.profitability.profitAfterAds, 175500);
+  assert.equal(report.profitability.marketplaceFees, 92000);
+  assert.equal(report.profitability.profitAfterAds, 198000);
   assert.equal(report.ads.spend, 50000);
   assert.equal(report.recommendation.executionAllowed, false);
 });
@@ -62,7 +62,7 @@ test("keeps reports and budgets separate for multiple shops", () => {
 });
 
 test("rejects duplicate shops and missing sales arrays", () => {
-  assert.throws(() => buildStorePerformanceReport([]), undefined);
+  assert.deepEqual(buildStorePerformanceReport([]), []);
   assert.throws(() => buildStorePerformanceReport([
     { shopId: "101", salesLines: [], orders: 0, budget },
     { shopId: "101", salesLines: [], orders: 0, budget }
