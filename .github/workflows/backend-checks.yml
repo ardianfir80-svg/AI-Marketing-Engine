@@ -1,0 +1,24 @@
+name: Backend checks
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check backend syntax
+        working-directory: backend
+        run: npm run check
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
