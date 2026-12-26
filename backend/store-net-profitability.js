@@ -31,6 +31,7 @@ export function buildStoreNetProfitability(input) {
   const attributedRoas = nonNegative(ads.actualRoas ?? 0, "ads.actualRoas");
   const adOrders = nonNegative(ads.orders ?? 0, "ads.orders");
   const hppComplete = sales.hppCoverageComplete === true;
+  const feesVerified = fees.settlementVerified === true;
 
   const profitability = hppComplete
     ? calculateAdProfitability({
@@ -64,10 +65,25 @@ export function buildStoreNetProfitability(input) {
         executionBlockers: ["INCOMPLETE_HPP_DATA", "LIVE_EXECUTION_NOT_IMPLEMENTED"]
       };
 
+  const safePolicy = !feesVerified && hppComplete
+    ? {
+        ...policy,
+        action: "HOLD",
+        proposedDailyBudget: Math.min(
+          nonNegative(budget.currentDailyBudget ?? 0, "budget.currentDailyBudget"),
+          nonNegative(budget.dailyCap ?? 0, "budget.dailyCap")
+        ),
+        reason: "Biaya marketplace belum diverifikasi dari settlement; rekomendasi perubahan anggaran ditahan.",
+        executionAllowed: false,
+        executionBlockers: [...(policy.executionBlockers || []), "MARKETPLACE_FEES_NOT_SETTLED"]
+      }
+    : policy;
+
   return {
     shopId,
     currency: String(input.currency ?? "IDR").toUpperCase(),
     hppCoverageComplete: hppComplete,
+    feeDataStatus: feesVerified ? "SETTLEMENT_VERIFIED" : "ESTIMATED_NOT_SETTLED",
     sales: {
       revenue,
       cogsKnown,
@@ -83,13 +99,13 @@ export function buildStoreNetProfitability(input) {
     },
     profitability,
     recommendation: {
-      action: policy.action,
-      proposedDailyBudget: policy.proposedDailyBudget,
-      spendLimit: policy.spendLimit,
-      remainingToday: policy.remainingToday ?? null,
-      reason: policy.reason,
+      action: safePolicy.action,
+      proposedDailyBudget: safePolicy.proposedDailyBudget,
+      spendLimit: safePolicy.spendLimit,
+      remainingToday: safePolicy.remainingToday ?? null,
+      reason: safePolicy.reason,
       executionAllowed: false,
-      executionBlockers: [...(policy.executionBlockers || []), "LIVE_EXECUTION_NOT_IMPLEMENTED"]
+      executionBlockers: [...(safePolicy.executionBlockers || []), "LIVE_EXECUTION_NOT_IMPLEMENTED"]
     }
   };
 }
