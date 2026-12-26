@@ -4,7 +4,7 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
-    plan: starter
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -27,6 +27,6 @@ services:
         sync: false
 databases:
   - name: ai-marketing-engine-db
-    plan: basic-256mb
+    plan: free
     databaseName: aimarketing
     user: aimarketing
