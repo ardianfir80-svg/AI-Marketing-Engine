@@ -71,6 +71,9 @@ export function aggregateCpcDailyPerformance(payload) {
  * grossProfitBeforeAds must come from that same shop's order/HPP/fee data.
  */
 export function evaluateShopeeCpcPolicy({ performance, balance, dailyCap, reservePercent, currentDailyBudget, targetRoas, breakEvenRoas, grossProfitBeforeAds }) {
+  if (grossProfitBeforeAds === undefined || grossProfitBeforeAds === null) {
+    throw new TypeError("grossProfitBeforeAds is required");
+  }
   const grossProfit = nonNegative(grossProfitBeforeAds, "grossProfitBeforeAds");
   const summary = performance?.actualRoas !== undefined
     ? performance
