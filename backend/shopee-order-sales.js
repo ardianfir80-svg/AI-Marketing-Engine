@@ -20,11 +20,13 @@ export function summarizeShopeeOrders(details, costRows) {
   let completedUnits = 0;
   let missingHppLines = 0;
   const statusCounts = {};
+  const currencies = new Set();
 
   const orders = details.map(order => {
     const status = String(order.order_status || "UNKNOWN");
     statusCounts[status] = (statusCounts[status] || 0) + 1;
     const orderCurrency = String(order.currency || "IDR").toUpperCase();
+    currencies.add(orderCurrency);
 
     const items = (order.item_list || []).map(item => {
       const itemId = String(item.item_id || "");
@@ -68,6 +70,8 @@ export function summarizeShopeeOrders(details, costRows) {
       items
     };
   });
+
+  if (currencies.size > 1) throw new RangeError("Mixed order currencies cannot be aggregated into one store report");
 
   return {
     orders,
