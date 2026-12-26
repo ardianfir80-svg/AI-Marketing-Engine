@@ -114,11 +114,14 @@ export function buildStoreNetProfitability(input) {
 export function buildMultiStoreNetProfitability(stores) {
   if (!Array.isArray(stores)) throw new TypeError("stores must be an array");
   const seen = new Set();
-  return stores.map(store => {
-    const id = String(store?.shopId ?? "").trim();
-    if (!/^\d+$/.test(id)) throw new TypeError("shopId must contain digits only");
+  for (const store of stores) {
+    if (!store || typeof store !== "object" || Array.isArray(store)) {
+      throw new TypeError("each store must be an object");
+    }
+    const id = String(store.shopId ?? "").trim();
+    if (!/^\\d+$/.test(id)) throw new TypeError("shopId must contain digits only");
     if (seen.has(id)) throw new TypeError("duplicate shopId");
     seen.add(id);
-    return buildStoreNetProfitability(store);
-  });
+  }
+  return stores.map(store => buildStoreNetProfitability(store));
 }
