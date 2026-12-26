@@ -271,7 +271,7 @@ app.put("/api/shopee/store-settings", requireAppKey, async (req, res, next) => {
     const autoModeEnabled = req.body.auto_mode_enabled === true;
     const ownerAutoApproval = req.body.owner_auto_approval === true;
     const result = await pool.query(
-      \`INSERT INTO shopee_store_settings(
+      `INSERT INTO shopee_store_settings(
         shop_id,currency,daily_cap,reserve_percent,target_roas,current_daily_budget,
         marketplace_fee_percent,marketplace_fixed_fees,shipping_subsidy,other_costs,
         auto_mode_enabled,owner_auto_approval
@@ -285,7 +285,7 @@ app.put("/api/shopee/store-settings", requireAppKey, async (req, res, next) => {
         shipping_subsidy=EXCLUDED.shipping_subsidy,other_costs=EXCLUDED.other_costs,
         auto_mode_enabled=EXCLUDED.auto_mode_enabled,
         owner_auto_approval=EXCLUDED.owner_auto_approval,updated_at=NOW()
-      RETURNING *\`,
+      RETURNING *`,
       [shopId,currency,values.dailyCap,values.reservePercent,values.targetRoas,
        values.currentDailyBudget,values.marketplaceFeePercent,values.marketplaceFixedFees,
        values.shippingSubsidy,values.otherCosts,autoModeEnabled,ownerAutoApproval]
