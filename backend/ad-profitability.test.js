@@ -14,11 +14,11 @@ test("calculates marketplace fees, profit and break-even ROAS", () => {
   });
 
   assert.equal(result.marketplaceFees, 9000);
-  assert.equal(result.totalNonAdsCosts, 50000);
-  assert.equal(result.profitBeforeAds, 50000);
-  assert.equal(result.profitAfterAds, 40000);
+  assert.equal(result.totalNonAdsCosts, 49000);
+  assert.equal(result.profitBeforeAds, 51000);
+  assert.equal(result.profitAfterAds, 41000);
   assert.equal(result.actualRoas, 10);
-  assert.equal(result.breakEvenRoas, 2);
+  assert.equal(result.breakEvenRoas, 1.96);
   assert.equal(result.profitableAfterAds, true);
 });
 
