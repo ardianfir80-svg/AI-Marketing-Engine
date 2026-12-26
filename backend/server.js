@@ -417,7 +417,7 @@ app.put("/api/shopee/product-costs", requireAppKey, async (req, res, next) => {
 app.get("/api/shopee/ads/campaign-performance", requireAppKey, async (req, res, next) => {
   try {
     const shopId = String(req.query.shop_id || "");
-    if (!/^\\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    if (!/^\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
     const { start_date, end_date } = validateAdsDateRange(req.query.start_date, req.query.end_date);
     const accessToken = await getShopToken(shopId);
 
@@ -434,7 +434,7 @@ app.get("/api/shopee/ads/campaign-performance", requireAppKey, async (req, res, 
       const response = page.response || {};
       for (const campaign of (response.campaign_list || [])) {
         const id = String(campaign.campaign_id || "");
-        if (/^\\d+$/.test(id) && !seen.has(id)) {
+        if (/^\d+$/.test(id) && !seen.has(id)) {
           seen.add(id);
           campaignIds.push(id);
         }
