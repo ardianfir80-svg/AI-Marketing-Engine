@@ -119,7 +119,7 @@ export function buildMultiStoreNetProfitability(stores) {
       throw new TypeError("each store must be an object");
     }
     const id = String(store.shopId ?? "").trim();
-    if (!/^\\d+$/.test(id)) throw new TypeError("shopId must contain digits only");
+    if (!/^\d+$/.test(id)) throw new TypeError("shopId must contain digits only");
     if (seen.has(id)) throw new TypeError("duplicate shopId");
     seen.add(id);
   }
