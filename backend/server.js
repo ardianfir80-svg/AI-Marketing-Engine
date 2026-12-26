@@ -214,6 +214,136 @@ app.get("/api/shopee/products", requireAppKey, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Read order details and match item/model IDs to this shop's saved HPP.
+// Shopee's order-list query supports a maximum 15-day time window and cursor pagination.
+app.get("/api/shopee/orders/profitability", requireAppKey, async (req, res, next) => {
+  try {
+    const shopId = String(req.query.shop_id || "");
+    const startTime = Number(req.query.time_from);
+    const endTime = Number(req.query.time_to);
+    if (!/^\d+$/.test(shopId)) return res.status(400).json({ error: "shop_id wajib berupa angka" });
+    if (!Number.isInteger(startTime) || !Number.isInteger(endTime) || startTime <= 0 || endTime <= startTime) {
+      return res.status(400).json({ error: "time_from dan time_to harus Unix timestamp valid" });
+    }
+    if (endTime - startTime > 15 * 24 * 60 * 60) {
+      return res.status(400).json({ error: "Rentang waktu maksimum 15 hari per permintaan Shopee" });
+    }
+
+    const accessToken = await getShopToken(shopId);
+    const listPath = "/api/v2/order/get_order_list";
+    const detailPath = "/api/v2/order/get_order_detail";
+    const orderIds = [];
+    let cursor = "";
+    let pageCount = 0;
+    let more = true;
+
+    while (more && pageCount < 20) {
+      const timestamp = Math.floor(Date.now() / 1000);
+      const page = await shopeeRequest(listPath, {
+        timestamp, accessToken, shopId,
+        extraParams: {
+          time_range_field: "create_time",
+          time_from: String(startTime),
+          time_to: String(endTime),
+          page_size: "100",
+          cursor,
+          response_optional_fields: "order_status"
+        }
+      });
+      const response = page.response || {};
+      for (const order of (response.order_list || [])) {
+        if (order.order_sn) orderIds.push(String(order.order_sn));
+      }
+      more = response.more === true;
+      cursor = String(response.next_cursor || "");
+      pageCount += 1;
+      if (more && !cursor) throw new Error("Shopee menandai halaman berikutnya tetapi cursor kosong");
+    }
+    if (more) return res.status(413).json({ error: "Jumlah pesanan melebihi batas aman 2.000; persempit rentang waktu" });
+
+    const details = [];
+    for (let i = 0; i < orderIds.length; i += 50) {
+      const batch = orderIds.slice(i, i + 50);
+      const timestamp = Math.floor(Date.now() / 1000);
+      const detail = await shopeeRequest(detailPath, {
+        timestamp, accessToken, shopId,
+        extraParams: {
+          order_sn_list: batch.join(","),
+          response_optional_fields: "item_list,total_amount,order_status,create_time,update_time,currency"
+        }
+      });
+      details.push(...(detail.response?.order_list || []));
+    }
+
+    const costsResult = await pool.query(
+      "SELECT item_id::text, model_id::text, unit_cost::text, currency FROM shopee_product_costs WHERE shop_id=$1",
+      [shopId]
+    );
+    const costMap = new Map(costsResult.rows.map(row => [
+      row.item_id + ":" + row.model_id,
+      { unitCost: Number(row.unit_cost), currency: row.currency.trim() }
+    ]));
+
+    let completedRevenue = 0;
+    let completedCogs = 0;
+    let completedUnits = 0;
+    let missingHppLines = 0;
+    const statusCounts = {};
+    const orders = details.map(order => {
+      const status = String(order.order_status || "UNKNOWN");
+      statusCounts[status] = (statusCounts[status] || 0) + 1;
+      const items = (order.item_list || []).map(item => {
+        const itemId = String(item.item_id || "");
+        const modelId = String(item.model_id || "0");
+        const quantity = Number(item.model_quantity_purchased || item.quantity_purchased || 0);
+        const unitPrice = Number(item.model_discounted_price ?? item.model_original_price ?? item.item_price ?? 0);
+        const cost = costMap.get(itemId + ":" + modelId);
+        const lineRevenue = quantity * unitPrice;
+        const hasCost = Boolean(cost);
+        if (status === "COMPLETED") {
+          completedRevenue += lineRevenue;
+          completedUnits += quantity;
+          if (hasCost) completedCogs += quantity * cost.unitCost;
+          else missingHppLines += 1;
+        }
+        return {
+          itemId, modelId,
+          sku: String(item.model_sku || item.item_sku || ""),
+          quantity,
+          unitPrice,
+          lineRevenue,
+          unitCost: hasCost ? cost.unitCost : null,
+          lineCogs: hasCost ? quantity * cost.unitCost : null,
+          hppConfigured: hasCost
+        };
+      });
+      return {
+        orderSn: String(order.order_sn || ""),
+        status,
+        createTime: order.create_time ?? null,
+        currency: String(order.currency || "IDR"),
+        items
+      };
+    });
+
+    res.json({
+      shopId,
+      timeFrom: startTime,
+      timeTo: endTime,
+      ordersFetched: orders.length,
+      statusCounts,
+      completed: {
+        revenue: Math.round(completedRevenue * 100) / 100,
+        cogsKnown: Math.round(completedCogs * 100) / 100,
+        units: completedUnits,
+        missingHppLines,
+        hppCoverageComplete: missingHppLines === 0
+      },
+      orders
+    });
+  } catch (e) { next(e); }
+});
+
 // Product cost (HPP) is maintained separately for every Shopee shop and item/model.
 app.get("/api/shopee/product-costs", requireAppKey, async (req, res, next) => {
   try {
