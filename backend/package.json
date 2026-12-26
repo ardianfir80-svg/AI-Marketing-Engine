@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check ad-control-policy.js && node --check ad-profitability.js && node --check store-sales-aggregation.js && node --check store-performance-report.js && node --check store-profitability-control.js && node --check store-ad-control.js && node --check shop-budget-policy.js && node --check shopee-ads-read.js && node --check shopee-order-sales.js",
+    "check": "node --check server.js && node --check ad-control-policy.js && node --check ad-profitability.js && node --check store-sales-aggregation.js && node --check store-performance-report.js && node --check store-profitability-control.js && node --check store-ad-control.js && node --check shop-budget-policy.js && node --check shopee-ads-read.js && node --check shopee-order-sales.js && node --check store-net-profitability.js",
     "test": "node --test"
   },
   "dependencies": {
